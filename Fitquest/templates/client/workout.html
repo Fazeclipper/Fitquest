@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, ex_image %}
+{% block title %}{{ day_name }} workout{% endblock %}
+{% block content %}
+<style>@media (max-width:820px){.sidebar{display:none}}</style>{# focus mode on phones: hide the bottom menu #}
+<div class="player" id="player">
+
+  {# ---------- INTRO ---------- #}
+  <section id="screen-intro" class="fade-up">
+    <a class="btn btn-ghost btn-sm mb" href="{{ url_for('client.dashboard') }}">{{ icon("back") }} Home</a>
+    <div class="card glow">
+      <p class="eyebrow">{{ day_name }}'s workout</p>
+      <h1>Ready? Let's earn some XP ⚡</h1>
+      <div class="row mb"><span class="chip lime">{{ items|length }} exercises</span><span class="chip">~{{ minutes }} min</span>
+        <span class="chip violet">Up to {{ items|sum(attribute='sets') * payload.xpPerSet + payload.finishBonus }} XP</span>
+        {% if payload.streak %}<span class="chip orange">🔥 {{ payload.streak }}-day streak bonus</span>{% endif %}</div>
+      <div class="intro-list">
+        {% for it in items %}
+          <div class="ex">
+            {{ ex_image(it, "thumb") }}
+            <div style="flex:1">
+              <b>{{ loop.index }}. {{ it.name }}</b>
+              <div class="muted small">{{ it.sets }} × {% if it.duration_seconds %}{{ it.duration_seconds }} s{% else %}{{ it.reps }} reps{% endif %}{% if it.weight_kg %} @ {{ it.weight_kg }} kg{% endif %} · rest {{ it.rest_seconds }} s</div>
+              {% if it.notes %}<div class="small" style="color:#c4b5fd">Coach: “{{ it.notes }}”</div>{% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      <button class="btn btn-primary btn-lg btn-block mt" id="btn-start">{{ icon("play") }} Start workout</button>
+      <p class="muted small mt" style="text-align:center">Tip: press <b>Space</b> to finish a set. Your screen stays on while you train.</p>
+    </div>
+  </section>
+
+  {# ---------- EXERCISE (filled by JS) ---------- #}
+  <section id="screen-exercise" class="hidden">
+    <div class="player-top">
+      <button class="btn btn-sm btn-ghost" id="btn-quit" aria-label="End workout">✕ End</button>
+      <div class="bar"><span id="prog" style="width:0%"></span></div>
+      <button class="btn btn-sm btn-ghost icon-btn" id="btn-sound" aria-label="Sound on/off" title="Sound">🔊</button>
+    </div>
+    <div class="hud mb">
+      <span class="pill">⏱ <span id="hud-time">0:00</span></span>
+      <span class="pill xp">⚡ <span id="hud-xp">0</span> XP</span>
+      <span class="pill combo hidden" id="hud-combo">🔥 x<span id="hud-combo-n">2</span> combo</span>
+      <span class="pill" id="hud-count"></span>
+    </div>
+    <div class="stage">
+      <div class="stage-anim">
+        <div class="anim-box" id="anim">
+          <img class="frame-a" id="img-a" alt="">
+          <img class="frame-b" id="img-b" alt="">
+          <div class="fallback hidden" id="anim-fallback">🏋️</div>
+          <span class="chip violet tag" id="ex-muscle"></span>
+        </div>
+      </div>
+      <div class="stage-info">
+        <div class="coach-note hidden" id="coach-note"><div style="font-size:1.4rem">🗣️</div><div><div class="who">Your coach says</div><div id="coach-text"></div></div></div>
+        <details class="card mt" style="padding:1rem"><summary style="cursor:pointer;font-weight:600">How to do it</summary><p class="muted small" id="ex-instr" style="margin:.6rem 0 0"></p></details>
+      </div>
+      <div class="card stage-controls">
+        <p class="eyebrow" id="ex-pos" style="margin:0"></p>
+        <h2 id="ex-name" style="font-size:1.7rem"></h2>
+        <div class="set-dots" id="set-dots"></div>
+
+        {# Reps mode #}
+        <div id="mode-reps">
+          <div class="counter">
+            <button class="btn icon-btn" id="rep-minus" aria-label="One less rep">−</button>
+            <div><div class="big" id="rep-count">10</div><div class="lbl">reps (target <span id="rep-target"></span>)</div></div>
+            <button class="btn icon-btn" id="rep-plus" aria-label="One more rep">+</button>
+          </div>
+        </div>
+
+        {# Timed mode #}
+        <div id="mode-time" class="hidden">
+          <div class="timer-ring">
+            <svg width="220" height="220" viewBox="0 0 220 220">
+              <circle cx="110" cy="110" r="96" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
+              <circle id="work-ring" cx="110" cy="110" r="96" stroke="#c8ff4d" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="603.2" stroke-dashoffset="0"/>
+            </svg>
+            <div class="t"><div><b id="work-time">0:30</b><span class="muted small">hold</span></div></div>
+          </div>
+          <div class="row mt" style="justify-content:center"><button class="btn btn-violet" id="btn-timer">▶ Start timer</button></div>
+        </div>
+
+        <div class="field mt" id="weight-field"><label for="weight">Weight used (kg)</label><input id="weight" type="number" min="0" max="500" step="0.5" inputmode="decimal"></div>
+        <button class="btn btn-primary btn-lg btn-block" id="btn-done">✓ Set done</button>
+        <button class="btn btn-ghost btn-block mt btn-sm" id="btn-skip">Skip this set</button>
+      </div>
+    </div>
+  </section>
+
+  {# ---------- REST overlay ---------- #}
+  <div class="overlay hidden" id="screen-rest" role="dialog" aria-label="Rest">
+    <div class="panel">
+      <p class="eyebrow">Rest</p>
+      <div class="timer-ring">
+        <svg width="220" height="220" viewBox="0 0 220 220">
+          <circle cx="110" cy="110" r="96" stroke="rgba(255,255,255,.08)" stroke-width="12" fill="none"/>
+          <circle id="rest-ring" cx="110" cy="110" r="96" stroke="#22d3ee" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="603.2" stroke-dashoffset="0"/>
+        </svg>
+        <div class="t"><div><b id="rest-time">1:00</b><span class="muted small">breathe</span></div></div>
+      </div>
+      <div class="row mt" style="justify-content:center">
+        <button class="btn" id="rest-add">+15 s</button>
+        <button class="btn btn-primary" id="rest-skip">Skip rest →</button>
+      </div>
+      <div class="next-up" id="next-up"></div>
+    </div>
+  </div>
+
+  {# ---------- FINISH: rate it and save ---------- #}
+  <section id="screen-finish" class="hidden">
+    <div class="card glow" style="text-align:center">
+      <div class="trophy" id="finish-icon">🏆</div>
+      <h1 id="finish-title">Workout complete!</h1>
+      <div class="grid grid-3 mt mb" style="max-width:520px;margin-left:auto;margin-right:auto">
+        <div><div class="muted small">Time</div><b style="font-size:1.5rem" id="sum-time"></b></div>
+        <div><div class="muted small">Sets</div><b style="font-size:1.5rem" id="sum-sets"></b></div>
+        <div><div class="muted small">Reps</div><b style="font-size:1.5rem" id="sum-reps"></b></div>
+      </div>
+      <p class="muted">How did that feel?</p>
+      <div class="rating" id="rating">
+        {% for e in ["😫","😕","🙂","😀","🤩"] %}<button type="button" data-v="{{ loop.index }}" aria-label="Rating {{ loop.index }} of 5">{{ e }}</button>{% endfor %}
+      </div>
+      <div class="field" style="max-width:520px;margin:0 auto 1rem"><textarea id="comment" maxlength="500" placeholder="Anything for your coach? e.g. “Knee felt tight on lunges”"></textarea></div>
+      <button class="btn btn-primary btn-lg" id="btn-save">Save & claim XP ⚡</button>
+    </div>
+  </section>
+
+  {# ---------- RESULTS (after the server replies) ---------- #}
+  <section id="screen-results" class="hidden">
+    <div class="card glow" style="text-align:center">
+      <div class="trophy">⚡</div>
+      <h1><span id="res-xp">0</span> XP earned!</h1>
+      <p class="muted" id="res-msg"></p>
+      <div style="max-width:420px;margin:1.25rem auto">
+        <div class="row between small"><b id="res-level">Level 1</b><span class="muted" id="res-level-xp"></span></div>
+        <div class="bar violet" style="height:14px"><span id="res-bar" style="width:0%"></span></div>
+      </div>
+      <div class="badges" id="res-badges" style="max-width:520px;margin:0 auto 1.25rem"></div>
+      <a class="btn btn-primary btn-lg" href="{{ url_for('client.dashboard') }}">Back home</a>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>window.WORKOUT = {{ payload|tojson }};</script>
+<script src="{{ url_for('static', filename='js/workout.js') }}"></script>
+{% endblock %}

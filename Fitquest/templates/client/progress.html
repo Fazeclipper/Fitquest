@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import format_seconds %}
+{% block title %}Progress{% endblock %}
+{% block content %}
+<div class="page-head"><div><p class="eyebrow">Progress</p><h1>How far you've come</h1></div></div>
+<div class="grid grid-4 mb">
+  <div class="card stat"><div class="label">Workouts</div><div class="value">{{ stats.sessions }}</div></div>
+  <div class="card stat"><div class="label">Total reps</div><div class="value">{{ stats.total_reps }}</div></div>
+  <div class="card stat"><div class="label">Weight change</div><div class="value">{% if weight_change is not none %}{{ "%+.1f"|format(weight_change) }}<small>kg</small>{% else %}–{% endif %}</div></div>
+  <div class="card stat"><div class="label">Waist change</div><div class="value">{% if waist_change is not none %}{{ "%+.1f"|format(waist_change) }}<small>cm</small>{% else %}–{% endif %}</div></div>
+</div>
+<div class="grid grid-2 mb">
+  <div class="card"><h3>Body weight & body fat</h3><div class="chart-box"><canvas id="chart-weight"></canvas></div></div>
+  <div class="card"><h3>Measurements (cm)</h3><div class="chart-box"><canvas id="chart-measure"></canvas></div></div>
+  <div class="card span-2"><h3>Training per workout</h3><div class="chart-box"><canvas id="chart-volume"></canvas></div></div>
+</div>
+<div class="card">
+  <h3>Workout history</h3>
+  {% if sessions %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Date</th><th>Workout</th><th>Time</th><th>XP</th><th>Result</th><th>Felt</th></tr></thead>
+    <tbody>
+    {% for s in sessions %}
+      <tr><td>{{ s.workout_date }}</td><td>{{ day_names[s.day_of_week] }}</td><td>{{ format_seconds(s.duration_seconds) }}</td>
+      <td style="color:var(--lime)">+{{ s.xp_earned }}</td>
+      <td><span class="chip {{ 'lime' if s.completed else 'orange' }}">{{ "Completed" if s.completed else "Partial" }}</span></td>
+      <td>{{ ["😫","😕","🙂","😀","🤩"][s.rating - 1] if s.rating else "–" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">No workouts yet — press Start workout on your home screen.</p>{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>FQCharts.renderAll({{ chart|tojson }});</script>
+{% endblock %}

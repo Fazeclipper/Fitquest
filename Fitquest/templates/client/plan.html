@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, ex_image %}
+{% block title %}My plan{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><p class="eyebrow">My plan</p><h1>Your training week</h1><p class="muted">Planned by your trainer. Tap a day to start it.</p></div>
+</div>
+{% if not stats.week_planned %}
+  <div class="card empty"><div class="big">📋</div><p>Your trainer hasn't built your plan yet. Check back soon!</p></div>
+{% else %}
+<div class="grid grid-2">
+  {% for d in range(7) %}
+    {% set items = week[d] %}{% set done = d in stats.week_done %}
+    <section class="card {{ 'glow' if d == today.weekday() }}">
+      <div class="card-head">
+        <div>
+          <h3 style="margin:0">{{ day_names[d] }} {% if d == today.weekday() %}<span class="chip lime">Today</span>{% endif %}</h3>
+          <div class="muted small">{% if items %}{{ items|length }} exercises · ~{{ minutes[d] }} min{% else %}Rest day{% endif %}</div>
+        </div>
+        {% if items %}
+          {% if done %}<span class="chip lime">✓ Done</span>{% endif %}
+          <a class="btn btn-sm {{ 'btn-primary' if not done }}" href="{{ url_for('client.workout', day=d) }}">{{ icon("play") }} {{ "Again" if done else "Start" }}</a>
+        {% endif %}
+      </div>
+      {% for it in items %}
+        <div class="row" style="padding:.45rem 0;flex-wrap:nowrap;border-top:1px solid rgba(255,255,255,.05)">
+          {{ ex_image(it, "thumb") }}
+          <div>
+            <b>{{ it.name }}</b>
+            <div class="muted small">{{ it.sets }} × {% if it.duration_seconds %}{{ it.duration_seconds }} s{% else %}{{ it.reps }} reps{% endif %}{% if it.weight_kg %} @ {{ it.weight_kg }} kg{% endif %} · rest {{ it.rest_seconds }} s</div>
+            {% if it.notes %}<div class="small" style="color:#c4b5fd">Coach: “{{ it.notes }}”</div>{% endif %}
+          </div>
+        </div>
+      {% else %}
+        <p class="muted">Rest and recover 🛌</p>
+      {% endfor %}
+    </section>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
