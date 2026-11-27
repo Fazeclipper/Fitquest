@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, ex_image, format_seconds %}
+{% block title %}Home{% endblock %}
+{% block content %}
+{% set lv = stats.level %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">{{ day_names[today.weekday()] }}</p>
+    <h1>Let's go, {{ g.user.name.split()[0] }}! 💪</h1>
+    <p class="muted">{% if g.user.goal %}Goal: {{ g.user.goal }}{% endif %}{% if trainer %} · Coach: {{ trainer.name }}{% endif %}</p>
+  </div>
+  {% if stats.streak %}<div class="chip orange" style="font-size:1rem;padding:.5rem 1rem">🔥 {{ stats.streak }}-day streak</div>{% endif %}
+</div>
+
+<div class="grid grid-3 mb">
+  {# ---- Today's workout ---- #}
+  <section class="card glow span-2 fade-up">
+    <div class="card-head">
+      <div><p class="eyebrow" style="margin:0">Today's workout</p><h2 style="margin:0">{{ day_names[today.weekday()] }}</h2></div>
+      {% if todays %}<span class="chip lime">{{ todays|length }} exercises · ~{{ minutes }} min</span>{% endif %}
+    </div>
+    {% if todays %}
+      <div class="row" style="gap:.6rem;margin-bottom:1.25rem">
+        {% for it in todays[:6] %}
+          <div style="text-align:center;width:84px">{{ ex_image(it, "thumb") }}<div class="small" style="margin-top:.3rem;line-height:1.2">{{ it.name }}</div></div>
+        {% endfor %}
+        {% if todays|length > 6 %}<div class="muted">+{{ todays|length - 6 }} more</div>{% endif %}
+      </div>
+      {% if done_today %}
+        <div class="row"><span class="chip lime" style="font-size:.95rem;padding:.5rem 1rem">✓ Done today — great work!</span>
+        <a class="btn btn-ghost" href="{{ url_for('client.workout', day=today.weekday()) }}">Do it again</a></div>
+      {% else %}
+        <a class="btn btn-primary btn-lg" href="{{ url_for('client.workout', day=today.weekday()) }}">{{ icon("play") }} Start workout</a>
+      {% endif %}
+    {% else %}
+      <div class="empty" style="padding:1.5rem 0"><div class="big">🛌</div><p>Rest day. Recovery is where you get stronger.<br>
+      {% if stats.week_planned %}<a href="{{ url_for('client.plan') }}">See your week</a>{% else %}Your trainer hasn't set your plan yet.{% endif %}</p></div>
+    {% endif %}
+  </section>
+
+  {# ---- Level ring ---- #}
+  <section class="card fade-up">
+    <div class="row" style="flex-wrap:nowrap">
+      <div class="level-ring">
+        <svg width="92" height="92" viewBox="0 0 92 92">
+          <circle cx="46" cy="46" r="40" stroke="rgba(255,255,255,.08)" stroke-width="8" fill="none"/>
+          <circle cx="46" cy="46" r="40" stroke="url(#lg)" stroke-width="8" fill="none" stroke-linecap="round"
+                  stroke-dasharray="251.3" stroke-dashoffset="{{ 251.3 * (1 - lv.percent / 100) }}"/>
+          <defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#c8ff4d"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
+        </svg>
+        <div class="num"><div><b>{{ lv.level }}</b><span>Level</span></div></div>
+      </div>
+      <div>
+        <h3 style="margin:0">{{ lv.title }}</h3>
+        <div class="muted small">{{ lv.xp_into_level }} / {{ lv.xp_for_next }} XP to level {{ lv.level + 1 }}</div>
+        <div class="muted small">{{ lv.xp_total }} XP total</div>
+      </div>
+    </div>
+    <div class="grid grid-2 mt" style="gap:.75rem">
+      <div><div class="muted small">Workouts</div><b style="font-size:1.4rem">{{ stats.sessions }}</b></div>
+      <div><div class="muted small">Total reps</div><b style="font-size:1.4rem">{{ stats.total_reps }}</b></div>
+    </div>
+  </section>
+</div>
+
+<section class="card mb fade-up">
+  <div class="card-head"><h3>Your week</h3><span class="muted small">{{ stats.week_completed }} of {{ stats.week_planned }} training days done</span></div>
+  <div class="week">
+    {% for d in range(7) %}
+      {% set planned = week[d]|length > 0 %}{% set done = d in stats.week_done %}
+      <a class="day {{ 'done' if done }} {{ 'rest' if not planned and not done }} {{ 'today' if d == today.weekday() }}"
+         href="{{ url_for('client.workout', day=d) if planned else url_for('client.plan') }}" style="color:inherit;text-decoration:none">
+        <div class="d">{{ day_names[d][:3] }}</div>
+        <div class="s">{% if done %}✓ Done{% elif planned %}{{ week[d]|length }} ex{% else %}Rest{% endif %}</div>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="grid grid-2">
+  <section class="card fade-up">
+    <div class="card-head"><h3>Badges</h3><span class="muted small">{{ stats.badges_earned }} / {{ stats.badges|length }}</span></div>
+    <div class="badges">
+      {% for b in stats.badges %}
+        <div class="badge-tile {{ 'earned' if b.earned }}" title="{{ b.desc }}"><div class="ico">{{ b.icon }}</div><div class="t">{{ b.title }}</div><div class="s">{{ b.desc }}</div></div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="card fade-up">
+    <div class="card-head"><h3>Recent workouts</h3><a class="small" href="{{ url_for('client.progress') }}">All</a></div>
+    {% for s in recent %}
+      <div class="feed-item">
+        <div class="feed-dot {{ '' if s.completed else 'partial' }}">{{ "🏆" if s.completed else "💪" }}</div>
+        <div><b>{{ day_names[s.day_of_week] }}</b> <span class="muted small">· {{ s.workout_date }}</span>
+          <div class="muted small">{{ format_seconds(s.duration_seconds) }} · <span style="color:var(--lime)">+{{ s.xp_earned }} XP</span></div></div>
+      </div>
+    {% else %}
+      <p class="muted">Your finished workouts will appear here.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}
