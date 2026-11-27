@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, ex_image %}
+{% block title %}Exercise library{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><p class="eyebrow">Library</p><h1>Exercises</h1><p class="muted">{{ exercises|length }} exercises. Built-in images are public domain (Free Exercise DB).</p></div>
+</div>
+<div class="builder">
+  <section class="card">
+    <div class="row mb">
+      <input id="lib-search" placeholder="Search…" style="max-width:280px" aria-label="Search exercises">
+      <select id="lib-muscle" style="max-width:200px" aria-label="Filter by muscle"><option value="">All muscles</option>{% for m in muscles %}<option>{{ m }}</option>{% endfor %}</select>
+      <select id="lib-equip" class="hidden"><option value=""></option></select>
+    </div>
+    <div class="grid grid-2" id="lib-list">
+      {% for ex in exercises %}
+        <div class="lib-item" data-name="{{ ex.name|lower }}" data-muscle="{{ ex.muscle }}" data-equip="{{ ex.equipment }}" style="align-items:flex-start">
+          {{ ex_image(ex) }}
+          <div class="grow">
+            <div class="n">{{ ex.name }} {% if ex.created_by %}<span class="chip violet">Yours</span>{% endif %}</div>
+            <div class="muted small">{{ ex.muscle }} · {{ ex.equipment }} · {{ ex.level }}</div>
+            <div class="small" style="margin-top:.25rem;color:#b8bfd0">{{ ex.instructions|truncate(110) }}</div>
+          </div>
+        </div>
+      {% endfor %}
+      <p class="muted small hidden" id="lib-empty">No exercises match.</p>
+    </div>
+  </section>
+  <aside class="card library">
+    <h3>Add your own exercise</h3>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label>Name</label><input name="name" required maxlength="80"></div>
+      <div class="form-grid">
+        <div class="field"><label>Main muscle</label><input name="muscle" required placeholder="e.g. glutes" list="muscle-list"></div>
+        <div class="field"><label>Equipment</label><input name="equipment" placeholder="body only"></div>
+      </div>
+      <datalist id="muscle-list">{% for m in muscles %}<option value="{{ m }}">{% endfor %}</datalist>
+      <div class="field"><label>Type</label>
+        <select name="category"><option>strength</option><option>cardio</option><option>core</option><option>mobility</option></select></div>
+      <div class="field"><label>Coaching cues</label><textarea name="instructions" maxlength="600"></textarea></div>
+      <div class="field"><label>Start image link (optional)</label><input name="image_start" type="url" placeholder="https://…"></div>
+      <div class="field"><label>End image link (optional)</label><input name="image_end" type="url" placeholder="https://…"></div>
+      <span class="hint">Two images (start and end position) make the animation. Only use images you have the right to use.</span>
+      <button class="btn btn-primary btn-block mt">{{ icon("plus") }} Add exercise</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/plan_builder.js') }}"></script>{% endblock %}
