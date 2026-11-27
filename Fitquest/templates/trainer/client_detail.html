@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, avatar, ex_image, format_seconds %}
+{% block title %}{{ client.name }}{% endblock %}
+{% block content %}
+<a class="btn btn-ghost btn-sm mb" href="{{ url_for('trainer.clients') }}">{{ icon("back") }} Clients</a>
+
+<div class="card glow mb fade-up">
+  <div class="row between">
+    <div class="row">
+      {{ avatar(client.name, "lg", seed=client.id) }}
+      <div>
+        <h1 style="margin:0">{{ client.name }}</h1>
+        <div class="muted">{{ client.goal or "No goal set yet" }}</div>
+        <div class="row" style="margin-top:.5rem;gap:.4rem">
+          <span class="chip violet">Level {{ stats.level.level }} · {{ stats.level.title }}</span>
+          <span class="chip lime">{{ stats.level.xp_total }} XP</span>
+          {% if stats.streak %}<span class="chip orange">🔥 {{ stats.streak }}-day streak</span>{% endif %}
+          <span class="chip">{{ stats.badges_earned }}/{{ stats.badges|length }} badges</span>
+        </div>
+      </div>
+    </div>
+    <a class="btn btn-primary" href="{{ url_for('trainer.plan_builder', client_id=client.id) }}">{{ icon("calendar") }} Edit weekly plan</a>
+  </div>
+</div>
+
+<div class="tabs" role="tablist">
+  <button class="tab active" data-tab="overview">Overview</button>
+  <button class="tab" data-tab="plan">Plan</button>
+  <button class="tab" data-tab="progress">Progress</button>
+  <button class="tab" data-tab="activity">Activity <span class="chip" style="margin-left:.3rem;padding:.05rem .45rem">{{ sessions|length }}</span></button>
+  <button class="tab" data-tab="settings">Settings</button>
+</div>
+
+{# ---------------- OVERVIEW ---------------- #}
+<div class="tab-panel active" id="overview">
+  <div class="grid grid-4 mb">
+    <div class="card stat"><div class="label">This week</div><div class="value">{{ stats.week_completed }}<small>/ {{ stats.week_planned }} days</small></div></div>
+    <div class="card stat"><div class="label">Total workouts</div><div class="value">{{ stats.sessions }}</div><div class="delta muted">{{ stats.full_sessions }} fully completed</div></div>
+    <div class="card stat"><div class="label">Weight change</div><div class="value">{% if weight_change is not none %}{{ "%+.1f"|format(weight_change) }}<small>kg</small>{% else %}–{% endif %}</div><div class="delta muted">since first measurement</div></div>
+    <div class="card stat"><div class="label">Total reps</div><div class="value">{{ stats.total_reps }}</div><div class="delta muted">best streak {{ stats.best_streak }}</div></div>
+  </div>
+  <div class="card mb">
+    <div class="card-head"><h3>This week</h3><span class="muted small">Green = trained · faded = rest day</span></div>
+    <div class="week">
+      {% for d in range(7) %}
+        {% set planned = week[d]|length > 0 %}
+        {% set done = d in stats.week_done %}
+        <div class="day {{ 'done' if done }} {{ 'rest' if not planned and not done }} {{ 'today' if d == today.weekday() }}">
+          <div class="d">{{ day_names[d][:3] }}</div>
+          <div class="s">{% if done %}✓ Done{% elif planned %}{{ week[d]|length }} exercises{% else %}Rest{% endif %}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>Badges</h3></div>
+    <div class="badges">
+      {% for b in stats.badges %}
+        <div class="badge-tile {{ 'earned' if b.earned }}" title="{{ b.desc }}"><div class="ico">{{ b.icon }}</div><div class="t">{{ b.title }}</div><div class="s">{{ b.desc }}</div></div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{# ---------------- PLAN ---------------- #}
+<div class="tab-panel" id="plan">
+  <div class="grid grid-2">
+    {% for d in range(7) %}
+      <div class="card">
+        <div class="card-head">
+          <h3>{{ day_names[d] }}</h3>
+          <a class="btn btn-sm" href="{{ url_for('trainer.plan_builder', client_id=client.id, day=d) }}">Edit</a>
+        </div>
+        {% for it in week[d] %}
+          <div class="row" style="padding:.4rem 0;flex-wrap:nowrap">
+            {{ ex_image(it, "thumb") }}
+            <div style="min-width:0">
+              <b>{{ it.name }}</b>
+              <div class="muted small">{{ it.sets }} × {% if it.duration_seconds %}{{ it.duration_seconds }}s{% else %}{{ it.reps }} reps{% endif %}{% if it.weight_kg %} @ {{ it.weight_kg }} kg{% endif %} · rest {{ it.rest_seconds }}s</div>
+              {% if it.notes %}<div class="small" style="color:#c4b5fd">“{{ it.notes }}”</div>{% endif %}
+            </div>
+          </div>
+        {% else %}
+          <p class="muted">Rest day</p>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+{# ---------------- PROGRESS (STEP 7) ---------------- #}
+<div class="tab-panel" id="progress">
+  <div class="grid grid-2 mb">
+    <div class="card"><div class="card-head"><h3>Body weight & body fat</h3></div><div class="chart-box"><canvas id="chart-weight"></canvas></div></div>
+    <div class="card"><div class="card-head"><h3>Measurements (cm)</h3></div><div class="chart-box"><canvas id="chart-measure"></canvas></div></div>
+    <div class="card span-2"><div class="card-head"><h3>Training per workout</h3><span class="muted small">Bars = reps done · line = volume (reps × kg)</span></div><div class="chart-box"><canvas id="chart-volume"></canvas></div></div>
+  </div>
+  <div class="grid grid-3">
+    <div class="card">
+      <h3>Add measurement</h3>
+      <form method="post" action="{{ url_for('trainer.add_measurement', client_id=client.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label>Date</label><input type="date" name="recorded_on" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
+        <div class="form-grid">
+          <div class="field"><label>Weight (kg)</label><input name="weight_kg" type="number" step="0.1" min="20" max="400"></div>
+          <div class="field"><label>Body fat (%)</label><input name="body_fat_pct" type="number" step="0.1" min="2" max="70"></div>
+          <div class="field"><label>Waist (cm)</label><input name="waist_cm" type="number" step="0.1" min="30" max="250"></div>
+          <div class="field"><label>Chest (cm)</label><input name="chest_cm" type="number" step="0.1" min="40" max="250"></div>
+          <div class="field"><label>Arm (cm)</label><input name="arm_cm" type="number" step="0.1" min="10" max="80"></div>
+          <div class="field"><label>Hips (cm)</label><input name="hips_cm" type="number" step="0.1" min="40" max="250"></div>
+        </div>
+        <div class="field"><label>Notes</label><input name="notes" maxlength="200" placeholder="optional"></div>
+        <button class="btn btn-primary btn-block">{{ icon("save") }} Save measurement</button>
+      </form>
+    </div>
+    <div class="card span-2">
+      <h3>History</h3>
+      {% if measurements %}
+      <div class="table-wrap"><table>
+        <thead><tr><th>Date</th><th>Weight</th><th>Body fat</th><th>Waist</th><th>Chest</th><th>Arm</th><th>Hips</th><th></th></tr></thead>
+        <tbody>
+        {% for m in measurements|reverse %}
+          <tr>
+            <td>{{ m.recorded_on }}</td><td>{{ m.weight_kg or "–" }}</td><td>{{ m.body_fat_pct or "–" }}</td><td>{{ m.waist_cm or "–" }}</td>
+            <td>{{ m.chest_cm or "–" }}</td><td>{{ m.arm_cm or "–" }}</td><td>{{ m.hips_cm or "–" }}</td>
+            <td class="right">
+              <form method="post" action="{{ url_for('trainer.delete_measurement', client_id=client.id, mid=m.id) }}" onsubmit="return confirm('Delete this measurement?')">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-danger icon-btn" aria-label="Delete">{{ icon("trash") }}</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}<p class="muted">No measurements yet. Add the first one to start the charts.</p>{% endif %}
+    </div>
+  </div>
+</div>
+
+{# ---------------- ACTIVITY (STEP 11): what the client actually did ---------------- #}
+<div class="tab-panel" id="activity">
+  {% for s in sessions %}
+    <details class="card mb" {{ "open" if loop.first }}>
+      <summary class="row between" style="cursor:pointer;list-style:none">
+        <div class="row">
+          <div class="feed-dot {{ '' if s.completed else 'partial' }}">{{ "🏆" if s.completed else "💪" }}</div>
+          <div>
+            <b>{{ day_names[s.day_of_week] }} workout</b> <span class="chip {{ 'lime' if s.completed else 'orange' }}">{{ "Completed" if s.completed else "Partial" }}</span>
+            <div class="muted small">{{ s.workout_date }} · {{ format_seconds(s.duration_seconds) }} · +{{ s.xp_earned }} XP</div>
+          </div>
+        </div>
+        <div class="right">{% if s.rating %}<span style="font-size:1.5rem" title="How it felt">{{ ["😫","😕","🙂","😀","🤩"][s.rating - 1] }}</span>{% endif %}</div>
+      </summary>
+      {% if s.comment %}<div class="coach-note"><div><div class="who">Client's comment</div>{{ s.comment }}</div></div>{% endif %}
+      {% if details.get(s.id) %}
+      <div class="table-wrap mt"><table>
+        <thead><tr><th>Exercise</th><th>Sets done</th><th>Details</th></tr></thead>
+        <tbody>
+        {% for ex in details[s.id] %}
+          <tr>
+            <td><div class="row" style="flex-wrap:nowrap"><img class="thumb" style="width:44px;height:44px" src="{{ ex.image or '' }}" alt="" onerror="this.style.visibility='hidden'"><b>{{ ex.name }}</b></div></td>
+            <td>{{ ex.sets|length }}</td>
+            <td class="muted small">
+              {% for st in ex.sets %}
+                <span class="chip" style="margin:.1rem">Set {{ st.set_number }}: {% if st.seconds_done %}{{ st.seconds_done }}s{% else %}{{ st.reps_done }} reps{% endif %}{% if st.weight_kg %} × {{ st.weight_kg }}kg{% endif %}</span>
+              {% endfor %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% endif %}
+    </details>
+  {% else %}
+    <div class="card empty"><div class="big">⏳</div><p>No workouts yet. Once {{ client.name.split()[0] }} presses <b>Start workout</b>, every set they finish shows up here.</p></div>
+  {% endfor %}
+</div>
+
+{# ---------------- SETTINGS ---------------- #}
+<div class="tab-panel" id="settings">
+  <div class="grid grid-2">
+    <div class="card">
+      <h3>Client details</h3>
+      <form method="post" action="{{ url_for('trainer.edit_client', client_id=client.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label>Name</label><input name="name" value="{{ client.name }}" required maxlength="80"></div>
+        <div class="field"><label>Login email</label><input value="{{ client.email }}" disabled></div>
+        <div class="field"><label>Goal</label><input name="goal" value="{{ client.goal or '' }}" maxlength="140"></div>
+        <div class="field"><label>New password (leave empty to keep)</label><input name="password" type="password" minlength="8" autocomplete="new-password"></div>
+        <button class="btn btn-primary">{{ icon("save") }} Save</button>
+      </form>
+    </div>
+    <div class="card">
+      <h3>Danger zone</h3>
+      <p class="muted">Deleting a client removes their login, plan, workouts and measurements. This can't be undone.</p>
+      <form method="post" action="{{ url_for('trainer.delete_client', client_id=client.id) }}" onsubmit="return confirm('Delete {{ client.name }} and ALL their data?')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-danger">{{ icon("trash") }} Delete client</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  // tojson turns the Python dict into safe JavaScript data.
+  FQCharts.renderAll({{ chart|tojson }});
+</script>
+{% endblock %}
