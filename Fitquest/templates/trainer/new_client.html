@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Add client{% endblock %}
+{% block content %}
+<a class="btn btn-ghost btn-sm mb" href="{{ url_for('trainer.clients') }}">{{ icon("back") }} Clients</a>
+<div class="grid grid-2">
+  <div class="card fade-up">
+    <h1>Add a client</h1>
+    <p class="muted">This creates their login. Give them the email and password so they can see their plan.</p>
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="name">Full name</label><input id="name" name="name" required maxlength="80" value="{{ request.form.name or '' }}"></div>
+      <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" required value="{{ request.form.email or '' }}"></div>
+      <div class="field">
+        <label for="password">Temporary password</label>
+        <div class="row" style="flex-wrap:nowrap">
+          <input id="password" name="password" required minlength="8">
+          <button type="button" class="btn" id="gen">Generate</button>
+        </div>
+        <span class="hint">At least 8 characters with a letter and a number.</span>
+      </div>
+      <div class="field"><label for="goal">Goal</label><input id="goal" name="goal" maxlength="140" placeholder="e.g. Lose 5 kg by summer, first unassisted pull-up" value="{{ request.form.goal or '' }}"></div>
+      <button class="btn btn-primary btn-lg">{{ icon("plus") }} Create client & build plan</button>
+    </form>
+  </div>
+  <div class="card glow fade-up">
+    <h2>What happens next</h2>
+    <div class="stack muted">
+      <p><b style="color:var(--text)">1. Build their week.</b> You'll go straight to the plan builder to choose exercises for each day.</p>
+      <p><b style="color:var(--text)">2. They log in.</b> Their home screen shows today's workout with a big <i>Start workout</i> button.</p>
+      <p><b style="color:var(--text)">3. They train.</b> Animations, timers, rep counters and your notes guide every set. They earn XP and badges.</p>
+      <p><b style="color:var(--text)">4. You see it.</b> Every finished set appears in their Activity tab and on your dashboard.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Make a readable random password like "Lime-Tiger-42".
+  document.getElementById("gen").onclick = () => {
+    const words = ["Lime","Tiger","Rocket","Iron","Swift","Power","Storm","Peak","Bolt","Hero"];
+    const pick = () => words[crypto.getRandomValues(new Uint32Array(1))[0] % words.length];
+    const n = 10 + (crypto.getRandomValues(new Uint32Array(1))[0] % 90);
+    document.getElementById("password").value = `${pick()}-${pick()}-${n}`;
+  };
+</script>
+{% endblock %}
