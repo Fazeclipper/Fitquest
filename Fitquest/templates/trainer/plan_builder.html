@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, avatar, ex_image %}
+{% block title %}Plan · {{ client.name }}{% endblock %}
+{% block content %}
+<a class="btn btn-ghost btn-sm mb" href="{{ url_for('trainer.client_detail', client_id=client.id) }}#plan">{{ icon("back") }} {{ client.name }}</a>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Weekly plan builder</p>
+    <h1>{{ client.name }}'s week</h1>
+    <p class="muted">{{ client.goal or "Pick a day, then add exercises from the library." }}</p>
+  </div>
+  <form class="row" method="post" action="{{ url_for('trainer.plan_copy', client_id=client.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="from_day" value="{{ day }}">
+    <label class="muted small" for="to_day">Copy {{ day_names[day] }} to</label>
+    <select id="to_day" name="to_day" style="width:auto">
+      {% for d in range(7) if d != day %}<option value="{{ d }}">{{ day_names[d] }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-sm" {{ "disabled" if not items }} onclick="return confirm('This replaces everything on the other day. Continue?')">Copy</button>
+  </form>
+</div>
+
+<nav class="day-tabs" aria-label="Days of the week">
+  {% for d in range(7) %}
+    <a class="day-tab {{ 'active' if d == day }}" href="{{ url_for('trainer.plan_builder', client_id=client.id, day=d) }}">
+      {{ day_names[d][:3] }}<span class="count">{{ week[d]|length or "rest" }}</span>
+    </a>
+  {% endfor %}
+</nav>
+
+<div class="builder">
+  <section>
+    <div class="row between mb">
+      <h2 style="margin:0">{{ day_names[day] }}</h2>
+      {% if items %}<span class="chip lime">{{ items|length }} exercises · ~{{ minutes }} min</span>{% else %}<span class="chip">Rest day</span>{% endif %}
+    </div>
+
+    {% for it in items %}
+      <div class="plan-item fade-up">
+        {{ ex_image(it) }}
+        <div>
+          <div class="row between" style="flex-wrap:nowrap">
+            <div class="row" style="gap:.5rem"><span class="num">{{ loop.index }}</span><b>{{ it.name }}</b><span class="chip">{{ it.muscle }}</span></div>
+            <div class="row" style="gap:.3rem;flex-wrap:nowrap">
+              {% for dir, ic, show in [("up", "up", not loop.first), ("down", "down", not loop.last)] %}
+                <form method="post" action="{{ url_for('trainer.plan_move', client_id=client.id, item_id=it.id, direction=dir) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm icon-btn" aria-label="Move {{ dir }}" {{ "disabled" if not show }}>{{ icon(ic) }}</button>
+                </form>
+              {% endfor %}
+              <form method="post" action="{{ url_for('trainer.plan_delete', client_id=client.id, item_id=it.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-danger icon-btn" aria-label="Remove">{{ icon("trash") }}</button>
+              </form>
+            </div>
+          </div>
+          <form method="post" action="{{ url_for('trainer.plan_update', client_id=client.id, item_id=it.id) }}" class="item-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="fields">
+              <div><label>Sets</label><input name="sets" type="number" min="1" max="20" value="{{ it.sets }}" required></div>
+              <div><label>Reps</label><input name="reps" type="number" min="1" max="200" value="{{ it.reps or '' }}" placeholder="–"></div>
+              <div><label>Or time (s)</label><input name="duration_seconds" type="number" min="5" max="3600" value="{{ it.duration_seconds or '' }}" placeholder="–"></div>
+              <div><label>Rest (s)</label><input name="rest_seconds" type="number" min="0" max="600" value="{{ it.rest_seconds }}" required></div>
+              <div><label>Weight (kg)</label><input name="weight_kg" type="number" min="0" max="500" step="0.5" value="{{ it.weight_kg or '' }}" placeholder="–"></div>
+            </div>
+            <textarea name="notes" maxlength="300" placeholder="Coaching note for the client, e.g. “Slow on the way down, 3 seconds”">{{ it.notes }}</textarea>
+            <div class="row between" style="margin-top:.5rem">
+              <span class="hint">Use reps <i>or</i> a time (for holds like planks).</span>
+              <button class="btn btn-sm btn-primary">{{ icon("save") }} Save</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    {% else %}
+      <div class="card empty">
+        <div class="big">🛌</div>
+        <p>Nothing on {{ day_names[day] }} — it's a rest day.<br>Add exercises from the library to make it a training day.</p>
+      </div>
+    {% endfor %}
+  </section>
+
+  <aside class="card library" aria-label="Exercise library">
+    <div class="card-head" style="margin-bottom:.25rem"><h3>Exercise library</h3><a class="small" href="{{ url_for('trainer.library') }}">Manage</a></div>
+    <input id="lib-search" placeholder="Search {{ exercises|length }} exercises…" aria-label="Search exercises">
+    <div class="filters">
+      <select id="lib-muscle" aria-label="Filter by muscle"><option value="">All muscles</option>{% for m in muscles %}<option>{{ m }}</option>{% endfor %}</select>
+      <select id="lib-equip" aria-label="Filter by equipment"><option value="">All equipment</option>{% for e in equipment %}<option>{{ e }}</option>{% endfor %}</select>
+    </div>
+    <div class="list" id="lib-list">
+      {% for ex in exercises %}
+        <div class="lib-item" data-name="{{ ex.name|lower }}" data-muscle="{{ ex.muscle }}" data-equip="{{ ex.equipment }}">
+          {{ ex_image(ex) }}
+          <div class="grow">
+            <div class="n">{{ ex.name }}</div>
+            <div class="muted small">{{ ex.muscle }} · {{ ex.equipment }}</div>
+          </div>
+          <form method="post" action="{{ url_for('trainer.plan_add', client_id=client.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="day" value="{{ day }}">
+            <input type="hidden" name="exercise_id" value="{{ ex.id }}">
+            <button class="btn btn-sm" aria-label="Add {{ ex.name }}">{{ icon("plus") }} Add</button>
+          </form>
+        </div>
+      {% endfor %}
+      <p class="muted small hidden" id="lib-empty" style="text-align:center;padding:1rem">No exercises match.</p>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/plan_builder.js') }}"></script>
+{% endblock %}
