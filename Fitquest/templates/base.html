@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}FitQuest{% endblock %} · FitQuest</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23c8ff4d'/><text x='50' y='68' font-size='56' text-anchor='middle' font-family='Arial' font-weight='bold' fill='%230a0d14'>F</text></svg>">
+</head>
+<body>
+{% block body %}
+<div class="app">
+  <nav class="sidebar" aria-label="Main navigation">
+    <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">F</span><span>Fit<em>Quest</em></span></a>
+    {% set ep = request.endpoint or "" %}
+    {% if g.user.role == "trainer" %}
+      <a class="nav-link {{ 'active' if ep == 'trainer.dashboard' }}" href="{{ url_for('trainer.dashboard') }}">{{ icon("home") }}<span>Dashboard</span></a>
+      <a class="nav-link {{ 'active' if ep in ('trainer.clients', 'trainer.client_detail', 'trainer.plan_builder', 'trainer.new_client') }}" href="{{ url_for('trainer.clients') }}">{{ icon("users") }}<span>Clients</span></a>
+      <a class="nav-link {{ 'active' if ep == 'trainer.library' }}" href="{{ url_for('trainer.library') }}">{{ icon("dumbbell") }}<span>Exercises</span></a>
+    {% else %}
+      <a class="nav-link {{ 'active' if ep == 'client.dashboard' }}" href="{{ url_for('client.dashboard') }}">{{ icon("home") }}<span>Home</span></a>
+      <a class="nav-link {{ 'active' if ep == 'client.plan' }}" href="{{ url_for('client.plan') }}">{{ icon("calendar") }}<span>My plan</span></a>
+      <a class="nav-link {{ 'active' if ep == 'client.progress' }}" href="{{ url_for('client.progress') }}">{{ icon("chart") }}<span>Progress</span></a>
+    {% endif %}
+    <div class="sidebar-foot">
+      <div class="user-chip">{{ avatar(g.user.name, seed=g.user.id) }}<div><div class="who">{{ g.user.name }}</div><div class="role">{{ g.user.role }}</div></div></div>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="nav-link nav-btn">{{ icon("logout") }}<span>Log out</span></button>
+      </form>
+    </div>
+  </nav>
+  <main class="main" id="main">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}
+
+{# Flash messages from Python's flash() appear as little toast pop-ups #}
+<div class="toasts" role="status" aria-live="polite">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="toast {{ category }}"><span>{{ message }}</span><button aria-label="Dismiss" onclick="this.parentElement.remove()">×</button></div>
+  {% endfor %}
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
