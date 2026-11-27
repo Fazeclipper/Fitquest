@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, avatar, format_seconds %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Trainer dashboard</p>
+    <h1>Hi {{ g.user.name.split()[0] }} 👋</h1>
+    <p class="muted">Here's how your clients are training this week.</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('trainer.new_client') }}">{{ icon("plus") }} Add client</a>
+</div>
+
+<div class="grid grid-4 mb">
+  <div class="card stat fade-up"><div class="label">Clients</div><div class="value">{{ summary.clients }}</div><div class="delta muted">{{ summary.no_plan }} without a plan</div></div>
+  <div class="card stat fade-up"><div class="label">Workouts this week</div><div class="value">{{ summary.week_sessions }}</div><div class="delta muted">across all clients</div></div>
+  <div class="card stat fade-up"><div class="label">Plan completion</div><div class="value">{{ summary.compliance }}<small>%</small></div><div class="bar" style="margin-top:.6rem"><span style="width: {{ summary.compliance }}%"></span></div></div>
+  <div class="card stat fade-up"><div class="label">Today</div><div class="value" style="font-size:1.5rem" id="today-day">&nbsp;</div><div class="delta muted" id="today-date"></div></div>
+</div>
+
+<div class="grid grid-3">
+  <section class="card span-2">
+    <div class="card-head"><h2>Your clients</h2><a class="btn btn-sm" href="{{ url_for('trainer.clients') }}">View all</a></div>
+    {% if cards %}
+      <div class="grid grid-2">
+        {% for c in cards %}
+          {% set s = c.stats %}
+          <a class="client-card" href="{{ url_for('trainer.client_detail', client_id=c.client.id) }}">
+            {{ avatar(c.client.name, seed=c.client.id) }}
+            <div class="grow">
+              <div class="name">{{ c.client.name }}</div>
+              <div class="meta">{{ c.client.goal or "No goal set" }}</div>
+              <div class="bar" style="margin-top:.5rem;height:6px" title="This week: {{ s.week_completed }}/{{ s.week_planned }} days"><span style="width: {{ (100 * s.week_completed / s.week_planned) | round if s.week_planned else 0 }}%"></span></div>
+            </div>
+            <div class="right">
+              <div class="chip violet">Lv {{ s.level.level }}</div>
+              {% if s.streak %}<div class="streak small" style="margin-top:.3rem">🔥 {{ s.streak }}</div>{% endif %}
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty"><div class="big">🏋️</div><p>No clients yet. Add your first client and build their week.</p>
+        <a class="btn btn-primary" href="{{ url_for('trainer.new_client') }}">{{ icon("plus") }} Add client</a></div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Latest activity</h2></div>
+    {% for s in feed %}
+      <div class="feed-item">
+        <div class="feed-dot {{ '' if s.completed else 'partial' }}">{{ "🏆" if s.completed else "💪" }}</div>
+        <div>
+          <a href="{{ url_for('trainer.client_detail', client_id=s.client_id) }}#activity"><b>{{ s.client_name }}</b></a>
+          {{ "finished" if s.completed else "did part of" }} {{ ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"][s.day_of_week] }}'s workout
+          <div class="muted small">{{ s.workout_date }} · {{ format_seconds(s.duration_seconds) }} · <span style="color:var(--lime)">+{{ s.xp_earned }} XP</span>{% if s.rating %} · {{ ["😫","😕","🙂","😀","🤩"][s.rating - 1] }}{% endif %}</div>
+        </div>
+      </div>
+    {% else %}
+      <p class="muted">When your clients finish workouts, you'll see them here.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Show today's date in the user's own language/format.
+  document.getElementById("today-day").textContent =
+    new Date().toLocaleDateString(undefined, { weekday: "long" });
+  document.getElementById("today-date").textContent =
+    new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+</script>
+{% endblock %}
