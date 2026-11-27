@@ -1,0 +1,26 @@
+{% extends "auth/auth_base.html" %}
+{% block title %}Create trainer account{% endblock %}
+{% block form %}
+<div class="card fade-up">
+  <h2>Create your trainer account</h2>
+  <p class="muted">You'll add your clients after this.</p>
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="name">Full name</label>
+      <input id="name" name="name" required maxlength="80" autocomplete="name" value="{{ request.form.name or '' }}">
+    </div>
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" required autocomplete="email" value="{{ request.form.email or '' }}">
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required minlength="8" autocomplete="new-password">
+      <span class="hint">At least 8 characters, with a letter and a number.</span>
+    </div>
+    <button class="btn btn-primary btn-block btn-lg" type="submit">Create account</button>
+  </form>
+  <p class="muted small mt">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+</div>
+{% endblock %}
