@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, avatar %}
+{% block title %}Clients{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><p class="eyebrow">Clients</p><h1>Your clients</h1></div>
+  <a class="btn btn-primary" href="{{ url_for('trainer.new_client') }}">{{ icon("plus") }} Add client</a>
+</div>
+
+<form class="row mb" method="get" role="search">
+  <input name="q" value="{{ q }}" placeholder="Search by name or email…" style="max-width:360px" aria-label="Search clients">
+  <button class="btn">Search</button>
+  {% if q %}<a class="btn btn-ghost" href="{{ url_for('trainer.clients') }}">Clear</a>{% endif %}
+</form>
+
+<div class="card">
+  {% if cards %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Client</th><th>Goal</th><th>This week</th><th>Level</th><th>Streak</th><th>Last workout</th><th></th></tr></thead>
+      <tbody>
+      {% for c in cards %}{% set s = c.stats %}
+        <tr>
+          <td><div class="row">{{ avatar(c.client.name, seed=c.client.id) }}<div><b>{{ c.client.name }}</b><div class="muted small">{{ c.client.email }}</div></div></div></td>
+          <td class="muted">{{ c.client.goal or "—" }}</td>
+          <td style="min-width:140px">
+            {% if s.week_planned %}
+              <div class="small">{{ s.week_completed }} / {{ s.week_planned }} days</div>
+              <div class="bar" style="height:6px"><span style="width: {{ (100 * s.week_completed / s.week_planned) | round }}%"></span></div>
+            {% else %}<span class="chip orange">No plan yet</span>{% endif %}
+          </td>
+          <td><span class="chip violet">Lv {{ s.level.level }} · {{ s.level.title }}</span></td>
+          <td>{% if s.streak %}<span class="streak">🔥 {{ s.streak }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+          <td class="muted">{{ s.last_workout or "Never" }}</td>
+          <td class="right"><a class="btn btn-sm" href="{{ url_for('trainer.client_detail', client_id=c.client.id) }}">Open</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty"><div class="big">🔍</div><p>{{ "No clients match your search." if q else "No clients yet." }}</p></div>
+  {% endif %}
+</div>
+{% endblock %}
