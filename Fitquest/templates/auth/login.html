@@ -1,0 +1,23 @@
+{% extends "auth/auth_base.html" %}
+{% block title %}Log in{% endblock %}
+{% block form %}
+<div class="card fade-up">
+  <h2>Welcome back</h2>
+  <p class="muted">Log in as a trainer or a client.</p>
+  <form method="post" novalidate>
+    {# The hidden CSRF token — every POST form needs this line #}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email" required value="{{ request.form.email or '' }}">
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button class="btn btn-primary btn-block btn-lg" type="submit">Log in</button>
+  </form>
+  <p class="muted small mt">New trainer? <a href="{{ url_for('auth.register') }}">Create a trainer account</a><br>
+  Client? Your trainer gives you your login details.</p>
+</div>
+{% endblock %}
