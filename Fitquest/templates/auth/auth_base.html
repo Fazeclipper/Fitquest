@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="auth-wrap">
+  <section class="auth-hero">
+    <span class="floating-ring" style="width:520px;height:520px;right:-180px;top:-160px"></span>
+    <span class="floating-ring" style="width:300px;height:300px;left:-90px;bottom:-60px;border-color:rgba(139,92,246,.3)"></span>
+    <a class="brand" href="{{ url_for('auth.login') }}"><span class="brand-mark">F</span><span>Fit<em>Quest</em></span></a>
+    <div>
+      <p class="eyebrow">Personal training, levelled up</p>
+      <h1>Plan it. Train it. <em>Track it.</em></h1>
+      <p class="muted" style="max-width:440px">Trainers build weekly plans in minutes. Clients follow animated, game-style workouts. Everyone sees the progress.</p>
+    </div>
+    <div class="features">
+      <div class="feat"><span class="i">🏋️</span><div><b>Weekly plan builder</b><div class="muted small">Pick exercises, sets, reps, rest and coaching notes for each client.</div></div></div>
+      <div class="feat"><span class="i">🎮</span><div><b>Game-style workouts</b><div class="muted small">Animations, timers, XP, streaks and badges keep clients coming back.</div></div></div>
+      <div class="feat"><span class="i">📈</span><div><b>Progress charts</b><div class="muted small">Weight, body measurements and training volume over time.</div></div></div>
+    </div>
+  </section>
+  <section class="auth-form">
+    {% block form %}{% endblock %}
+  </section>
+</div>
+{% endblock %}
