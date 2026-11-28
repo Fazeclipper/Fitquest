@@ -248,10 +248,29 @@
   }
 
   // ---------- End of the workout ----------
+  // "All done": the client already trained without the player, so log every
+  // set at its target (reps / time / weight) and jump straight to the rating screen.
+  function quickAllDone() {
+    state.quick = true;
+    state.results = [];
+    exercises.forEach((ex) => {
+      for (let s = 1; s <= ex.sets; s++) {
+        state.results.push({
+          plan_item_id: ex.planItemId, set_number: s,
+          reps_done: ex.seconds ? null : ex.reps,
+          seconds_done: ex.seconds ? ex.seconds : null,
+          weight_kg: ex.weight,
+        });
+      }
+    });
+    state.setsHandled = totalSets;
+    finish();
+  }
+
   function finish() {
     clearInterval(animTimer); clearInterval(restTimer); clearInterval(workTimer); clearInterval(clockTimer);
     $("screen-rest").classList.add("hidden");
-    state.duration = elapsed();
+    state.duration = state.quick ? W.estimatedSeconds : elapsed();
     const all = state.results.length >= totalSets;
     show("screen-finish");
     $("finish-icon").textContent = all ? "🏆" : "💪";
@@ -285,6 +304,7 @@
         rating,
         comment: $("comment").value,
         sets: state.results,
+        quick: !!state.quick,
       });
       window.removeEventListener("beforeunload", leaveWarning);
       try { wakeLock && wakeLock.release(); } catch (e) {}
@@ -332,6 +352,12 @@
   }
 
   // ---------- Wire up the buttons ----------
+  $("btn-all-done").addEventListener("click", () => {
+    if (confirm("Mark every set of this workout as done?")) quickAllDone();
+  });
+  // Coming from the "All done" button on the home screen / plan page.
+  if (new URLSearchParams(location.search).get("quick") === "1") quickAllDone();
+
   $("btn-start").addEventListener("click", () => {
     state.startedAt = Date.now();
     clockTimer = setInterval(() => { $("hud-time").textContent = fmt(elapsed()); }, 1000);
