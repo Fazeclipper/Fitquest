@@ -1,5 +1,4 @@
-
-/* -----Design tokens
+/* ---------- 1. Design tokens ---------- */
 :root {
   --bg: #0a0d14;
   --bg-2: #0f1420;
@@ -52,7 +51,7 @@ a:hover { text-decoration: underline; }
 .hidden { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
-/* ---Layout
+/* ---------- 2. Layout ---------- */
 .app { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
 .sidebar {
   position: sticky; top: 0; height: 100vh;
@@ -102,7 +101,7 @@ a:hover { text-decoration: underline; }
 .row.between { justify-content: space-between; }
 .stack > * + * { margin-top: .75rem; }
 
-/* -----Components
+/* ---------- 3. Components ---------- */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -267,7 +266,7 @@ tbody tr:hover { background: rgba(255,255,255,.025); }
 .badge-tile .t { font-size: .78rem; font-weight: 600; margin-top: .35rem; }
 .badge-tile .s { font-size: .68rem; color: var(--muted); }
 
-/* -----Auth pages
+/* ---------- 4a. Auth pages ---------- */
 .auth-wrap { min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; }
 .auth-hero {
   padding: 3rem; display: flex; flex-direction: column; justify-content: space-between;
@@ -286,7 +285,7 @@ tbody tr:hover { background: rgba(255,255,255,.025); }
 .auth-form .card { width: 100%; max-width: 420px; padding: 2rem; }
 .floating-ring { position: absolute; border-radius: 50%; border: 1px solid rgba(200,255,77,.2); animation: spin 30s linear infinite; }
 
-/* --- Plan builder
+/* ---------- 4b. Plan builder ---------- */
 .day-tabs { display: grid; grid-template-columns: repeat(7, 1fr); gap: .4rem; margin-bottom: 1.25rem; }
 .day-tab { text-align: center; padding: .65rem .25rem; border-radius: var(--radius-sm); border: 1px solid var(--border); color: var(--muted); font-weight: 600; background: rgba(255,255,255,.02); }
 .day-tab:hover { text-decoration: none; color: var(--text); border-color: rgba(255,255,255,.2); }
@@ -312,7 +311,7 @@ tbody tr:hover { background: rgba(255,255,255,.025); }
 .filters { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .5rem; }
 .filters select { padding: .5rem .6rem; font-size: .85rem; }
 
-/* ------Workout player
+/* ---------- 4c. Workout player (the "game") ---------- */
 .player { max-width: 900px; margin: 0 auto; }
 .player-top { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
 .player-top .bar { flex: 1; height: 12px; }
@@ -373,7 +372,7 @@ tbody tr:hover { background: rgba(255,255,255,.025); }
 .error-page { min-height: 70vh; display: grid; place-items: center; text-align: center; }
 .error-page .code { font-family: var(--font-head); font-size: 6rem; font-weight: 800; background: linear-gradient(90deg, var(--lime), var(--violet)); -webkit-background-clip: text; background-clip: text; color: transparent; line-height: 1; }
 
-/* ----Animations 
+/* ---------- 5. Animations ---------- */
 @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: none; } }
@@ -391,7 +390,7 @@ tbody tr:hover { background: rgba(255,255,255,.025); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-
+/* ---------- 6. Responsive (tablets & phones) ---------- */
 @media (max-width: 1050px) {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .builder { grid-template-columns: 1fr; }
