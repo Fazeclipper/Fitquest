@@ -5,9 +5,10 @@ from flask import (Blueprint, abort, flash, g, redirect, render_template,
                    request, url_for)
 from werkzeug.security import generate_password_hash
 
-from . import services
+from . import bodycalc, meals, services
 from .auth import EMAIL_RE, validate_new_account
 from .db import get_db
+from .exercise_library import AREAS, area_of
 from .security import role_required, to_float, to_int
 
 bp = Blueprint("trainer", __name__, url_prefix="/trainer")
@@ -106,6 +107,13 @@ def client_detail(client_id):
         sessions=sessions,
         details=details,
         measurements=measurements,
+        latest=measurements[-1] if measurements else None,
+        assessment=bodycalc.assess(measurements[-1]) if measurements else None,
+        targets=bodycalc.target_rows(measurements),
+        bc=bodycalc,
+        meal_dates=meals.window(date.today()),
+        meal_days=meals.days_for(client_id, date.today()),
+        meal_fields_list=meals.MEALS,
         chart=chart,
         weight_change=services.change(chart["weight"]),
         waist_change=services.change(chart["waist"]),
@@ -151,21 +159,35 @@ def delete_client(client_id):
 
 
 
+def library_context(trainer_id):
+    """Exercises + the choices for the filter boxes (body area, muscle, equipment, type)."""
+    exercises = get_db().execute(
+        "SELECT * FROM exercises WHERE created_by IS NULL OR created_by = ? "
+        "ORDER BY created_by IS NULL, name",
+        (trainer_id,)).fetchall()
+    by_area = {}
+    for e in exercises:
+        for m in (e["muscles"] or e["muscle"]).split(","):
+            by_area.setdefault(area_of(m), set()).add(m)
+    return {
+        "exercises": exercises,
+        "areas": [a for a in AREAS if a in by_area],
+        "muscles_by_area": {a: sorted(by_area[a]) for a in AREAS if a in by_area},
+        "equipment": sorted({e["equipment"] for e in exercises}),
+        "categories": sorted({e["category"] for e in exercises}),
+    }
+
+
 @bp.route("/clients/<int:client_id>/plan")
 @role_required("trainer")
 def plan_builder(client_id):
     client = services.get_client_for_trainer(g.user["id"], client_id)
     day = to_int(request.args.get("day"), default=0, lo=0, hi=6)
     week = services.plan_by_day(client_id)
-    exercises = get_db().execute(
-        "SELECT * FROM exercises WHERE created_by IS NULL OR created_by = ? ORDER BY name",
-        (g.user["id"],)).fetchall()
-    muscles = sorted({e["muscle"] for e in exercises})
-    equipment = sorted({e["equipment"] for e in exercises})
     return render_template("trainer/plan_builder.html", client=client, day=day, week=week,
-                           items=week[day], exercises=exercises, muscles=muscles,
-                           equipment=equipment, day_names=services.DAY_NAMES,
-                           minutes=services.estimate_minutes(week[day]) if week[day] else 0)
+                           items=week[day], day_names=services.DAY_NAMES,
+                           minutes=services.estimate_minutes(week[day]) if week[day] else 0,
+                           **library_context(g.user["id"]))
 
 
 def _back_to_day(client_id, day):
@@ -193,8 +215,9 @@ def plan_add(client_id):
         abort(400)
     pos = db.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM plan_items WHERE client_id = ? AND day_of_week = ?",
                      (client_id, day)).fetchone()[0]
-    # Sensible defaults: core holds are timed, everything else uses reps.
-    timed = ex["name"] in ("Plank", "Side Plank") or ex["category"] == "mobility"
+    # Sensible defaults: holds, stretches and cardio are timed, everything else uses reps.
+    timed = (ex["category"] in ("stretching", "cardio")
+             or any(w in ex["name"].lower() for w in ("plank", "hold", "superman")))
     db.execute(
         """INSERT INTO plan_items (client_id, exercise_id, day_of_week, position, sets, reps,
                                    duration_seconds, rest_seconds)
@@ -288,32 +311,53 @@ def plan_copy(client_id):
 
 
 
-MEASURE_FIELDS = {          # field: (min, max)
-    "weight_kg": (20, 400), "body_fat_pct": (2, 70), "waist_cm": (30, 250),
-    "chest_cm": (40, 250), "arm_cm": (10, 80), "hips_cm": (40, 250),
+MEASURE_FIELDS = {          # field: (min, max) — anything outside is ignored
+    "weight_kg": (20, 400), "height_cm": (100, 250), "body_fat_pct": (2, 70),
+    "muscle_kg": (5, 150), "water_pct": (20, 80), "minerals_kg": (0.5, 10),
+    "waist_cm": (30, 250), "chest_cm": (40, 250), "hips_cm": (40, 250), "arm_cm": (10, 80),
 }
+TARGET_FIELDS = ["target_weight", "target_muscle", "target_fat", "target_water", "target_minerals"]
 
 
 @bp.route("/clients/<int:client_id>/measurements", methods=("POST",))
 @role_required("trainer")
 def add_measurement(client_id):
+    """Save a (monthly) body assessment: goal, targets, body numbers, calories."""
     services.get_client_for_trainer(g.user["id"], client_id)
-    recorded_on = request.form.get("recorded_on") or date.today().isoformat()
+    f = request.form
+    back = redirect(url_for("trainer.client_detail", client_id=client_id) + "#progress")
+    recorded_on = f.get("recorded_on") or date.today().isoformat()
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", recorded_on):
         flash("Please choose a valid date.", "error")
-        return redirect(url_for("trainer.client_detail", client_id=client_id) + "#progress")
+        return back
 
-    values = {k: to_float(request.form.get(k), lo=lo, hi=hi) for k, (lo, hi) in MEASURE_FIELDS.items()}
-    if all(v is None for v in values.values()):
+    values = {k: to_float(f.get(k), lo=lo, hi=hi) for k, (lo, hi) in MEASURE_FIELDS.items()}
+    if all(values[k] is None for k in MEASURE_FIELDS if k != "height_cm"):
         flash("Enter at least one measurement (check the numbers are realistic).", "error")
-    else:
-        get_db().execute(
-            """INSERT INTO measurements (client_id, recorded_on, weight_kg, body_fat_pct,
-                   waist_cm, chest_cm, arm_cm, hips_cm, notes) VALUES (?,?,?,?,?,?,?,?,?)""",
-            (client_id, recorded_on, *values.values(), request.form.get("notes", "").strip()[:200]))
-        get_db().commit()
-        flash("Measurement saved — the charts are updated.", "success")
-    return redirect(url_for("trainer.client_detail", client_id=client_id) + "#progress")
+        return back
+
+    pick = lambda name, allowed: f.get(name) if f.get(name) in allowed else None
+    goal = pick("goal", bodycalc.GOALS)
+    gender = pick("gender", ("male", "female"))
+    activity = pick("activity", bodycalc.ACTIVITY) or "moderate"
+    targets = {t: pick(t, bodycalc.DIRECTIONS) for t in TARGET_FIELDS}
+    mode = "manual" if f.get("calorie_mode") == "manual" else "auto"
+    manual_kcal = to_int(f.get("calories_manual"), lo=800, hi=6000)
+    if mode == "manual" and manual_kcal is None:
+        flash("Enter the daily calories (800–6000 kcal), or choose 'Calculate for me'.", "error")
+        return back
+
+    get_db().execute(
+        f"""INSERT INTO measurements (client_id, recorded_on, goal, gender, age, activity,
+               {", ".join(MEASURE_FIELDS)}, {", ".join(TARGET_FIELDS)},
+               calorie_mode, calories_manual, notes)
+            VALUES ({", ".join("?" * (6 + len(MEASURE_FIELDS) + len(TARGET_FIELDS) + 3))})""",
+        (client_id, recorded_on, goal, gender, to_int(f.get("age"), lo=10, hi=100), activity,
+         *values.values(), *targets.values(),
+         mode, manual_kcal if mode == "manual" else None, f.get("notes", "").strip()[:200]))
+    get_db().commit()
+    flash("Assessment saved — BMI, calories, body age and charts are updated.", "success")
+    return back
 
 
 @bp.route("/clients/<int:client_id>/measurements/<int:mid>/delete", methods=("POST",))
@@ -344,17 +388,15 @@ def library():
             flash("Image links must start with https://", "error")
         else:
             db.execute(
-                """INSERT INTO exercises (name, category, equipment, muscle, level, instructions,
-                                          image_start, image_end, created_by)
-                   VALUES (?, ?, ?, ?, 'beginner', ?, ?, ?, ?)""",
-                (name, f.get("category", "strength"), f.get("equipment", "body only").strip().lower() or "body only",
-                 muscle, f.get("instructions", "").strip()[:600], img1 or None, img2 or img1 or None,
+                """INSERT INTO exercises (name, category, equipment, muscle, muscles, area, areas,
+                                          level, instructions, image_start, image_end, created_by)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, 'beginner', ?, ?, ?, ?)""",
+                (name, f.get("category", "strength"),
+                 f.get("equipment", "body only").strip().lower() or "body only",
+                 muscle, muscle, area_of(muscle), area_of(muscle),
+                 f.get("instructions", "").strip()[:600], img1 or None, img2 or img1 or None,
                  g.user["id"]))
             db.commit()
             flash(f"{name} added to your library.", "success")
             return redirect(url_for("trainer.library"))
-    exercises = db.execute(
-        "SELECT * FROM exercises WHERE created_by IS NULL OR created_by = ? ORDER BY muscle, name",
-        (g.user["id"],)).fetchall()
-    muscles = sorted({e["muscle"] for e in exercises})
-    return render_template("trainer/library.html", exercises=exercises, muscles=muscles)
+    return render_template("trainer/library.html", **library_context(g.user["id"]))
