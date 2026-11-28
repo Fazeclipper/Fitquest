@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, avatar, ex_image %}
+{% from "_library_filters.html" import library_filters, lib_attrs %}
 {% block title %}Plan · {{ client.name }}{% endblock %}
 {% block content %}
 <a class="btn btn-ghost btn-sm mb" href="{{ url_for('trainer.client_detail', client_id=client.id) }}#plan">{{ icon("back") }} {{ client.name }}</a>
@@ -81,29 +82,24 @@
 
   <aside class="card library" aria-label="Exercise library">
     <div class="card-head" style="margin-bottom:.25rem"><h3>Exercise library</h3><a class="small" href="{{ url_for('trainer.library') }}">Manage</a></div>
-    <input id="lib-search" placeholder="Search {{ exercises|length }} exercises…" aria-label="Search exercises">
-    <div class="filters">
-      <select id="lib-muscle" aria-label="Filter by muscle"><option value="">All muscles</option>{% for m in muscles %}<option>{{ m }}</option>{% endfor %}</select>
-      <select id="lib-equip" aria-label="Filter by equipment"><option value="">All equipment</option>{% for e in equipment %}<option>{{ e }}</option>{% endfor %}</select>
-    </div>
-    <div class="list" id="lib-list">
+    {{ library_filters(areas, muscles_by_area, equipment, categories, exercises|length) }}
+    {# One form for the whole list: the clicked button sends its own exercise_id #}
+    <form class="list" id="lib-list" method="post" action="{{ url_for('trainer.plan_add', client_id=client.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="day" value="{{ day }}">
       {% for ex in exercises %}
-        <div class="lib-item" data-name="{{ ex.name|lower }}" data-muscle="{{ ex.muscle }}" data-equip="{{ ex.equipment }}">
+        <div class="lib-item hidden" {{ lib_attrs(ex) }}>
           {{ ex_image(ex) }}
           <div class="grow">
             <div class="n">{{ ex.name }}</div>
-            <div class="muted small">{{ ex.muscle }} · {{ ex.equipment }}</div>
+            <div class="muted small">{{ ex.muscle|capitalize }} · {{ ex.equipment }}</div>
           </div>
-          <form method="post" action="{{ url_for('trainer.plan_add', client_id=client.id) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="day" value="{{ day }}">
-            <input type="hidden" name="exercise_id" value="{{ ex.id }}">
-            <button class="btn btn-sm" aria-label="Add {{ ex.name }}">{{ icon("plus") }} Add</button>
-          </form>
+          <button class="btn btn-sm" name="exercise_id" value="{{ ex.id }}" aria-label="Add {{ ex.name }}">{{ icon("plus") }} Add</button>
         </div>
       {% endfor %}
       <p class="muted small hidden" id="lib-empty" style="text-align:center;padding:1rem">No exercises match.</p>
-    </div>
+      <button type="button" class="btn btn-sm btn-block hidden" id="lib-more">Show more</button>
+    </form>
   </aside>
 </div>
 {% endblock %}
