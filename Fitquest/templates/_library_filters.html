@@ -1,0 +1,25 @@
+{% macro library_filters(areas, muscles_by_area, equipment, categories, count) %}
+<input id="lib-search" placeholder="Search {{ count }} exercises…" aria-label="Search exercises">
+<div class="area-chips" id="lib-areas" role="group" aria-label="Body area">
+  <button type="button" class="area-chip active" data-area="">All</button>
+  {% for a in areas %}<button type="button" class="area-chip" data-area="{{ a }}">{{ a }}</button>{% endfor %}
+</div>
+<div class="filters">
+  <select id="lib-muscle" aria-label="Target muscle">
+    <option value="">All muscles</option>
+    {% for a, ms in muscles_by_area.items() %}
+      <optgroup label="{{ a }}" data-area="{{ a }}">{% for m in ms %}<option value="{{ m }}">{{ m|capitalize }}</option>{% endfor %}</optgroup>
+    {% endfor %}
+  </select>
+  <select id="lib-equip" aria-label="Equipment"><option value="">All equipment</option>{% for e in equipment %}<option value="{{ e }}">{{ e|capitalize }}</option>{% endfor %}</select>
+  <select id="lib-cat" aria-label="Type"><option value="">All types</option>{% for c in categories %}<option value="{{ c }}">{{ c|capitalize }}</option>{% endfor %}</select>
+  <label class="small muted check"><input type="checkbox" id="lib-main"> Main muscle only</label>
+</div>
+<p class="small muted" id="lib-count" aria-live="polite"></p>
+{% endmacro %}
+
+{# The data-* attributes are what the filters compare against. #}
+{% macro lib_attrs(ex) -%}
+data-name="{{ ex.name|lower }}" data-muscle="{{ ex.muscle }}" data-muscles="{{ ex.muscles or ex.muscle }}"
+data-area="{{ ex.area }}" data-areas="{{ ex.areas or ex.area }}" data-equip="{{ ex.equipment }}" data-cat="{{ ex.category }}"
+{%- endmacro %}

@@ -1,0 +1,50 @@
+{% macro calendar(dates, days, today, selected, endpoint, args, selectable=False) %}
+<div class="meal-cal">
+  {% for h in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] %}<div class="meal-cal-head">{{ h }}</div>{% endfor %}
+  {% for _ in range(dates[0].weekday()) %}<div class="meal-cell pad"></div>{% endfor %}
+  {% for d in dates %}
+    {% set row = days.get(d.isoformat()) %}
+    <div class="meal-cell {{ 'filled' if row }} {{ 'today' if d == today }} {{ 'sel' if d == selected }} {{ 'weekend' if d.weekday() >= 5 }}">
+      {% if selectable %}<input type="checkbox" class="day-check" name="dates" value="{{ d.isoformat() }}" form="fill-form" aria-label="Select {{ d.isoformat() }}" data-weekday="{{ d.weekday() }}">{% endif %}
+      <a href="{{ url_for(endpoint, day=d.isoformat(), **args) }}#day-editor">
+        <span class="dnum">{{ d.day }}{% if d.day == 1 or loop.first %} <small>{{ d.strftime('%b') }}</small>{% endif %}</span>
+        {% if row %}
+          <span class="dlabel">{{ row.label or "Planned" }}</span>
+          {% if row.kcal %}<span class="dkcal">{{ "{:,}".format(row.kcal) }} kcal</span>{% endif %}
+        {% else %}<span class="dempty">{{ "+ Add" if selectable else "–" }}</span>{% endif %}
+      </a>
+    </div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{# One day's meals, read-only #}
+{% macro day_view(row, meals, target=None) %}
+{% if row %}
+  <div class="meal-list">
+    {% for field, label in meals %}
+      {% if row[field] %}<div class="meal-item"><div class="mlabel">{{ label }}</div><div>{{ row[field] }}</div></div>{% endif %}
+    {% endfor %}
+  </div>
+  <div class="row mt">
+    {% if row.kcal %}<span class="chip lime">{{ "{:,}".format(row.kcal) }} kcal</span>{% endif %}
+    {% if row.protein_g %}<span class="chip violet">{{ row.protein_g }} g protein</span>{% endif %}
+    {% if target and row.kcal %}<span class="chip">Target {{ "{:,}".format(target) }} kcal</span>{% endif %}
+  </div>
+  {% if row.notes %}<div class="coach-note"><div><div class="who">Coach's note</div>{{ row.notes }}</div></div>{% endif %}
+{% else %}
+  <p class="muted">No meals planned for this day yet.</p>
+{% endif %}
+{% endmacro %}
+
+{# Meal text boxes, used for days and templates #}
+{% macro meal_fields(meals, row=None) %}
+{% for field, label in meals %}
+  <div class="field"><label>{{ label }}</label><textarea name="{{ field }}" rows="2" maxlength="300">{{ row[field] if row else "" }}</textarea></div>
+{% endfor %}
+<div class="form-grid">
+  <div class="field"><label>Calories (kcal)</label><input name="kcal" type="number" min="0" max="10000" value="{{ row.kcal if row and row.kcal else '' }}"></div>
+  <div class="field"><label>Protein (g)</label><input name="protein_g" type="number" min="0" max="600" value="{{ row.protein_g if row and row.protein_g else '' }}"></div>
+</div>
+<div class="field"><label>Notes</label><input name="notes" maxlength="300" value="{{ row.notes if row else '' }}" placeholder="optional, e.g. drink 3 L of water"></div>
+{% endmacro %}
