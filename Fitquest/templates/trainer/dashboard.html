@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+a{% extends "base.html" %}
 {% from "_macros.html" import icon, avatar, format_seconds %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
@@ -52,7 +52,7 @@
         <div class="feed-dot {{ '' if s.completed else 'partial' }}">{{ "🏆" if s.completed else "💪" }}</div>
         <div>
           <a href="{{ url_for('trainer.client_detail', client_id=s.client_id) }}#activity"><b>{{ s.client_name }}</b></a>
-          {{ "finished" if s.completed else "did part of" }} {{ ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"][s.day_of_week] }}'s workout
+          {{ "marked as done" if s.quick_logged else ("finished" if s.completed else "did part of") }} {{ ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"][s.day_of_week] }}'s workout
           <div class="muted small">{{ s.workout_date }} · {{ format_seconds(s.duration_seconds) }} · <span style="color:var(--lime)">+{{ s.xp_earned }} XP</span>{% if s.rating %} · {{ ["😫","😕","🙂","😀","🤩"][s.rating - 1] }}{% endif %}</div>
         </div>
       </div>
