@@ -20,11 +20,12 @@
     {% set ep = request.endpoint or "" %}
     {% if g.user.role == "trainer" %}
       <a class="nav-link {{ 'active' if ep == 'trainer.dashboard' }}" href="{{ url_for('trainer.dashboard') }}">{{ icon("home") }}<span>Dashboard</span></a>
-      <a class="nav-link {{ 'active' if ep in ('trainer.clients', 'trainer.client_detail', 'trainer.plan_builder', 'trainer.new_client') }}" href="{{ url_for('trainer.clients') }}">{{ icon("users") }}<span>Clients</span></a>
+      <a class="nav-link {{ 'active' if ep in ('trainer.clients', 'trainer.client_detail', 'trainer.plan_builder', 'trainer.new_client', 'meals.plan') }}" href="{{ url_for('trainer.clients') }}">{{ icon("users") }}<span>Clients</span></a>
       <a class="nav-link {{ 'active' if ep == 'trainer.library' }}" href="{{ url_for('trainer.library') }}">{{ icon("dumbbell") }}<span>Exercises</span></a>
     {% else %}
       <a class="nav-link {{ 'active' if ep == 'client.dashboard' }}" href="{{ url_for('client.dashboard') }}">{{ icon("home") }}<span>Home</span></a>
       <a class="nav-link {{ 'active' if ep == 'client.plan' }}" href="{{ url_for('client.plan') }}">{{ icon("calendar") }}<span>My plan</span></a>
+      <a class="nav-link {{ 'active' if ep == 'meals.client_meals' }}" href="{{ url_for('meals.client_meals') }}">{{ icon("meal") }}<span>Meals</span></a>
       <a class="nav-link {{ 'active' if ep == 'client.progress' }}" href="{{ url_for('client.progress') }}">{{ icon("chart") }}<span>Progress</span></a>
     {% endif %}
     <div class="sidebar-foot">
