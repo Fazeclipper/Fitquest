@@ -11,6 +11,12 @@ def create_app(config_class=Config, test_overrides=None):
     if test_overrides:
         app.config.update(test_overrides)
 
+    # On Render, requests reach Flask through Render's proxy. ProxyFix makes
+    # Flask see the real https:// address instead of the internal http:// one.
+    if app.config.get("ON_RENDER"):
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
     # Make sure the folder for the database file exists.
     os.makedirs(os.path.dirname(os.path.abspath(app.config["DATABASE"])), exist_ok=True)
 
