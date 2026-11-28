@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, ex_image, format_seconds %}
+{% from "_meals.html" import day_view %}
 {% block title %}Home{% endblock %}
 {% block content %}
 {% set lv = stats.level %}
@@ -30,7 +31,10 @@
         <div class="row"><span class="chip lime" style="font-size:.95rem;padding:.5rem 1rem">✓ Done today — great work!</span>
         <a class="btn btn-ghost" href="{{ url_for('client.workout', day=today.weekday()) }}">Do it again</a></div>
       {% else %}
-        <a class="btn btn-primary btn-lg" href="{{ url_for('client.workout', day=today.weekday()) }}">{{ icon("play") }} Start workout</a>
+        <div class="row">
+          <a class="btn btn-primary btn-lg" href="{{ url_for('client.workout', day=today.weekday()) }}">{{ icon("play") }} Start workout</a>
+          <a class="btn btn-lg" href="{{ url_for('client.workout', day=today.weekday(), quick=1) }}" title="Already trained? Log every set as done">✓ All done</a>
+        </div>
       {% endif %}
     {% else %}
       <div class="empty" style="padding:1.5rem 0"><div class="big">🛌</div><p>Rest day. Recovery is where you get stronger.<br>
@@ -63,6 +67,10 @@
   </section>
 </div>
 
+<section class="card mb fade-up">
+  <div class="card-head"><h3>🍽️ Today's meals</h3><a class="small" href="{{ url_for('meals.client_meals') }}">Whole month</a></div>
+  {{ day_view(meal_today, meal_fields, kcal_target) }}
+</section>
 <section class="card mb fade-up">
   <div class="card-head"><h3>Your week</h3><span class="muted small">{{ stats.week_completed }} of {{ stats.week_planned }} training days done</span></div>
   <div class="week">
