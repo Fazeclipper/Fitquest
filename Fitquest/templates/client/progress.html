@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import format_seconds %}
+{% from "_assessment.html" import assessment_summary, assessment_charts, history_table with context %}
 {% block title %}Progress{% endblock %}
 {% block content %}
 <div class="page-head"><div><p class="eyebrow">Progress</p><h1>How far you've come</h1></div></div>
@@ -9,11 +10,10 @@
   <div class="card stat"><div class="label">Weight change</div><div class="value">{% if weight_change is not none %}{{ "%+.1f"|format(weight_change) }}<small>kg</small>{% else %}–{% endif %}</div></div>
   <div class="card stat"><div class="label">Waist change</div><div class="value">{% if waist_change is not none %}{{ "%+.1f"|format(waist_change) }}<small>cm</small>{% else %}–{% endif %}</div></div>
 </div>
-<div class="grid grid-2 mb">
-  <div class="card"><h3>Body weight & body fat</h3><div class="chart-box"><canvas id="chart-weight"></canvas></div></div>
-  <div class="card"><h3>Measurements (cm)</h3><div class="chart-box"><canvas id="chart-measure"></canvas></div></div>
-  <div class="card span-2"><h3>Training per workout</h3><div class="chart-box"><canvas id="chart-volume"></canvas></div></div>
-</div>
+<h2 class="mb">Body assessment</h2>
+{{ assessment_summary(latest, assessment, targets) }}
+{{ assessment_charts() }}
+<div class="card mb"><h3>Assessment history</h3>{{ history_table(measurements) }}</div>
 <div class="card">
   <h3>Workout history</h3>
   {% if sessions %}
