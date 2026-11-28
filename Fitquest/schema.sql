@@ -1,14 +1,5 @@
-Every table below is one "thing" the app needs to remember.
--- Draw these as an ERD (Entity Relationship Diagram) for your report.
---
---   users ──< plan_items >── exercises
---     │  (a trainer has many clients: users.trainer_id points to another user)
---     ├──< sessions ──< session_sets
---     └──< measurements
---
--- PRIMARY KEY  = unique id for each row
--- FOREIGN KEY  = a link to a row in another table
--- ON DELETE CASCADE = if the parent row is deleted, delete these rows too
+-- FitQuest database tables (STEP 2)
+-- Lines starting with -- are comments and are ignored by the database.
 
 DROP TABLE IF EXISTS session_sets;
 DROP TABLE IF EXISTS sessions;
@@ -17,45 +8,40 @@ DROP TABLE IF EXISTS plan_items;
 DROP TABLE IF EXISTS exercises;
 DROP TABLE IF EXISTS users;
 
--- Trainers and clients are both "users". The role column tells them apart.
--- A client row stores which trainer it belongs to in trainer_id.
+-- Trainers and clients. A client's trainer_id points to their trainer.
 CREATE TABLE users (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     role          TEXT    NOT NULL CHECK (role IN ('trainer', 'client')),
     name          TEXT    NOT NULL,
     email         TEXT    NOT NULL UNIQUE,
-    password_hash TEXT    NOT NULL,          -- never store real passwords!
+    password_hash TEXT    NOT NULL,
     trainer_id    INTEGER REFERENCES users(id) ON DELETE CASCADE,
-    goal          TEXT,                      -- e.g. "Lose 5 kg", "First pull-up"
+    goal          TEXT,
     created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 
--- The exercise library. Images come from the public-domain Free Exercise DB.
--- Each exercise has two pictures (start + end position); the workout player
--- swaps between them to make a simple animation.
+-- The exercise library (two images = start and end position).
 CREATE TABLE exercises (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    slug          TEXT    UNIQUE,            -- id in Free Exercise DB
+    slug          TEXT    UNIQUE,
     name          TEXT    NOT NULL,
-    category      TEXT    NOT NULL,          -- strength, cardio, core, mobility
+    category      TEXT    NOT NULL,
     equipment     TEXT    NOT NULL,
-    muscle        TEXT    NOT NULL,          -- main muscle group
+    muscle        TEXT    NOT NULL,
     level         TEXT    NOT NULL DEFAULT 'beginner',
     instructions  TEXT    NOT NULL DEFAULT '',
     image_start   TEXT,
     image_end     TEXT,
-    created_by    INTEGER REFERENCES users(id) ON DELETE CASCADE  -- NULL = built-in
+    created_by    INTEGER REFERENCES users(id) ON DELETE CASCADE
 );
 
--- One row = one exercise the trainer put on one day of a client's week.
--- day_of_week: 0 = Monday ... 6 = Sunday (same as Python's weekday()).
--- Either reps OR duration_seconds is used (a plank is timed, a squat has reps).
+-- One exercise on one day of a client's week (0 = Monday ... 6 = Sunday).
 CREATE TABLE plan_items (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     client_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     exercise_id      INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
     day_of_week      INTEGER NOT NULL CHECK (day_of_week BETWEEN 0 AND 6),
-    position         INTEGER NOT NULL DEFAULT 0,   -- order within the day
+    position         INTEGER NOT NULL DEFAULT 0,
     sets             INTEGER NOT NULL DEFAULT 3 CHECK (sets BETWEEN 1 AND 20),
     reps             INTEGER CHECK (reps BETWEEN 1 AND 200),
     duration_seconds INTEGER CHECK (duration_seconds BETWEEN 5 AND 3600),
@@ -64,21 +50,21 @@ CREATE TABLE plan_items (
     notes            TEXT    NOT NULL DEFAULT ''
 );
 
--- One row = one workout the client did (started with the "Start workout" button).
+-- One finished (or partly finished) workout.
 CREATE TABLE sessions (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     client_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     day_of_week      INTEGER NOT NULL,
-    workout_date     TEXT    NOT NULL,       -- YYYY-MM-DD
+    workout_date     TEXT    NOT NULL,
     duration_seconds INTEGER NOT NULL DEFAULT 0,
     xp_earned        INTEGER NOT NULL DEFAULT 0,
-    completed        INTEGER NOT NULL DEFAULT 0,   -- 1 = finished every set
-    rating           INTEGER CHECK (rating BETWEEN 1 AND 5),  -- how it felt
+    completed        INTEGER NOT NULL DEFAULT 0,
+    rating           INTEGER CHECK (rating BETWEEN 1 AND 5),
     comment          TEXT    NOT NULL DEFAULT '',
     created_at       TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 
--- Every set the client ticked off during a session.
+-- Every set the client ticked off in a workout.
 CREATE TABLE session_sets (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id   INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -89,11 +75,11 @@ CREATE TABLE session_sets (
     weight_kg    REAL
 );
 
--- Body measurements the trainer records over time (used for the charts).
+-- Body measurements over time (for the charts).
 CREATE TABLE measurements (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     client_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    recorded_on   TEXT    NOT NULL,          -- YYYY-MM-DD
+    recorded_on   TEXT    NOT NULL,
     weight_kg     REAL,
     body_fat_pct  REAL,
     waist_cm      REAL,
@@ -102,3 +88,9 @@ CREATE TABLE measurements (
     hips_cm       REAL,
     notes         TEXT    NOT NULL DEFAULT ''
 );
+
+-- Indexes make common look-ups faster.
+CREATE INDEX idx_users_trainer   ON users(trainer_id);
+CREATE INDEX idx_plan_client_day ON plan_items(client_id, day_of_week);
+CREATE INDEX idx_sessions_client ON sessions(client_id, workout_date);
+CREATE INDEX idx_measure_client  ON measurements(client_id, recorded_on);
