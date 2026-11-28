@@ -36,9 +36,15 @@ def create_app(config_class=Config, test_overrides=None):
     from . import client
     app.register_blueprint(client.bp)
 
+    # STEP 13 — meal plans (trainer + client pages)
+    from . import meals
+    app.register_blueprint(meals.bp)
+
     # Small helpers every template can use, e.g. {{ csrf_token() }}
     from .security import generate_csrf_token
     app.jinja_env.globals["csrf_token"] = generate_csrf_token
+    from .bodycalc import bmi
+    app.jinja_env.globals["bmi_of"] = lambda m: bmi(m["weight_kg"], m["height_cm"])
 
     @app.route("/")
     def index():
