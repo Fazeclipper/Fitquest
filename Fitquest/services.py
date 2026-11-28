@@ -2,6 +2,7 @@ from datetime import date, datetime, timedelta
 
 from flask import abort
 
+from . import bodycalc
 from . import gamification as game
 from .db import get_db
 
@@ -135,6 +136,10 @@ def chart_data(client_id):
         "chest": [r["chest_cm"] for r in m],
         "arm": [r["arm_cm"] for r in m],
         "hips": [r["hips_cm"] for r in m],
+        "muscle": [r["muscle_kg"] for r in m],
+        "water": [r["water_pct"] for r in m],
+        "minerals": [r["minerals_kg"] for r in m],
+        "bmi": [bodycalc.bmi(r["weight_kg"], r["height_cm"]) for r in m],
         "session_dates": [r["d"] for r in volume],
         "session_volume": [round(r["volume"]) for r in volume],
         "session_reps": [r["reps"] for r in volume],
@@ -148,3 +153,8 @@ def change(values):
     if len(vals) < 2:
         return None
     return round(vals[-1] - vals[0], 1)
+
+
+def latest_measurement(client_id):
+    rows = measurements_for(client_id)
+    return rows[-1] if rows else None
