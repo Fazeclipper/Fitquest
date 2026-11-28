@@ -1,4 +1,4 @@
-from fitquest import create_app
+from Fitquest import create_app
 
 app = create_app()
 
