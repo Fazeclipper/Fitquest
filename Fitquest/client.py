@@ -2,15 +2,16 @@ from datetime import date
 
 from flask import Blueprint, abort, g, jsonify, render_template, request, url_for
 
+from . import bodycalc
 from . import gamification as game
-from . import services
+from . import meals, services
 from .db import get_db
 from .security import role_required, to_float, to_int
 
 bp = Blueprint("client", __name__, url_prefix="/client")
 
 
-# ======================= STEP 9 =======================
+
 
 @bp.route("/")
 @role_required("client")
@@ -28,6 +29,8 @@ def dashboard():
         minutes=services.estimate_minutes(todays) if todays else 0,
         recent=services.sessions_for(me, limit=5),
         trainer=trainer, day_names=services.DAY_NAMES,
+        meal_today=meals.meal_day(me, today), meal_fields=meals.MEALS,
+        kcal_target=meals.target_kcal(me),
     )
 
 
@@ -48,15 +51,19 @@ def plan():
 def progress():
     me = g.user["id"]
     chart = services.chart_data(me)
+    measurements = services.measurements_for(me)
     return render_template(
         "client/progress.html", chart=chart, stats=services.client_stats(me),
+        measurements=measurements,
+        latest=measurements[-1] if measurements else None,
+        assessment=bodycalc.assess(measurements[-1]) if measurements else None,
+        targets=bodycalc.target_rows(measurements),
         sessions=services.sessions_for(me), day_names=services.DAY_NAMES,
         weight_change=services.change(chart["weight"]),
         waist_change=services.change(chart["waist"]),
     )
 
 
-# ======================= STEP 10: the workout player =======================
 
 @bp.route("/workout/<int:day>")
 @role_required("client")
@@ -77,6 +84,7 @@ def workout(day):
         "level": stats["level"],
         "xpPerSet": game.XP_PER_SET,
         "finishBonus": game.FINISH_BONUS,
+        "estimatedSeconds": services.estimate_minutes(items) * 60,
         "placeholder": url_for("static", filename="img/exercise-placeholder.svg"),
         "exercises": [
             {
@@ -140,9 +148,10 @@ def save_session():
     db = get_db()
     cur = db.execute(
         """INSERT INTO sessions (client_id, day_of_week, workout_date, duration_seconds, xp_earned,
-                                 completed, rating, comment) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                                 completed, quick_logged, rating, comment)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (me, day, date.today().isoformat(), to_int(data.get("duration_seconds"), 0, 0, 6 * 3600),
-         xp, int(all_done), to_int(data.get("rating"), lo=1, hi=5),
+         xp, int(all_done), int(bool(data.get("quick"))), to_int(data.get("rating"), lo=1, hi=5),
          str(data.get("comment") or "")[:500]))
     db.executemany(
         """INSERT INTO session_sets (session_id, exercise_id, set_number, reps_done, seconds_done, weight_kg)
