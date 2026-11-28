@@ -66,6 +66,22 @@ const FQCharts = {
       });
     }
 
+    const comp = document.getElementById("chart-comp");
+    if (comp) {
+      if (!has(data.muscle) && !has(data.water)) this.empty(comp, "No muscle or water data yet.");
+      else new Chart(comp, {
+        type: "line",
+        data: { labels: data.dates, datasets: [
+          this.line("Muscle mass (kg)", data.muscle, c.violet, "y"),
+          this.line("Body water (%)", data.water, c.cyan, "y1", false),
+        ]},
+        options: { interaction: { mode: "index", intersect: false }, scales: {
+          y: { position: "left", title: { display: true, text: "kg" } },
+          y1: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "%" } },
+        }},
+      });
+    }
+
     const v = document.getElementById("chart-volume");
     if (v) {
       if (!data.session_dates.length) this.empty(v, "No workouts yet.");
