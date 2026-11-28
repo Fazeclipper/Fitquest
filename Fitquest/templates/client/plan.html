@@ -20,6 +20,7 @@
         {% if items %}
           {% if done %}<span class="chip lime">✓ Done</span>{% endif %}
           <a class="btn btn-sm {{ 'btn-primary' if not done }}" href="{{ url_for('client.workout', day=d) }}">{{ icon("play") }} {{ "Again" if done else "Start" }}</a>
+          {% if not done %}<a class="btn btn-sm" href="{{ url_for('client.workout', day=d, quick=1) }}">✓ All done</a>{% endif %}
         {% endif %}
       </div>
       {% for it in items %}
