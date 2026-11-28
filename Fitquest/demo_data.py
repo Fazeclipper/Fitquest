@@ -52,16 +52,21 @@ def seed_demo(db):
     rng = random.Random(42)
     today = date.today()
 
-    # Six weekly measurements, slowly improving.
-    for w in range(6, -1, -1):
-        d = today - timedelta(weeks=w)
-        k = 6 - w
+    # Five monthly body assessments (every 4 weeks), slowly improving.
+    for w in range(4, -1, -1):
+        d = today - timedelta(weeks=4 * w)
+        k = 4 - w
         db.execute(
-            """INSERT INTO measurements (client_id, recorded_on, weight_kg, body_fat_pct, waist_cm,
-                   chest_cm, arm_cm, hips_cm) VALUES (?,?,?,?,?,?,?,?)""",
-            (client_id, d.isoformat(), round(84 - 0.55 * k + rng.uniform(-0.3, 0.3), 1),
-             round(27 - 0.4 * k, 1), round(94 - 0.7 * k, 1), round(104 - 0.2 * k, 1),
-             round(33 + 0.15 * k, 1), round(106 - 0.5 * k, 1)))
+            """INSERT INTO measurements (client_id, recorded_on, goal, gender, age, height_cm, activity,
+                   weight_kg, body_fat_pct, muscle_kg, water_pct, minerals_kg,
+                   waist_cm, chest_cm, hips_cm, arm_cm,
+                   target_weight, target_muscle, target_fat, target_water, target_minerals, calorie_mode)
+               VALUES (?,?,'lose_fat','male',32,178,'moderate',?,?,?,?,?,?,?,?,?,
+                       'reduce','increase','reduce','maintain','maintain','auto')""",
+            (client_id, d.isoformat(),
+             round(86 - 1.4 * k + rng.uniform(-0.3, 0.3), 1), round(27.5 - 1.1 * k, 1),
+             round(34.0 + 0.4 * k, 1), round(52.0 + 0.6 * k, 1), round(3.40 + 0.03 * k, 2),
+             round(96 - 1.6 * k, 1), round(104 - 0.4 * k, 1), round(106 - 1.1 * k, 1), round(33 + 0.3 * k, 1)))
 
     # Four weeks of workouts on planned days (skipping a couple), ending yesterday.
     start = today - timedelta(days=28)
@@ -97,6 +102,14 @@ def seed_demo(db):
             db.execute("UPDATE sessions SET xp_earned = ? WHERE id = ?", (xp, sid))
             n += 1
         d += timedelta(days=1)
+
+    # Meal plan: the 3 starter templates, rotated across the next 30 days.
+    from .meals import STARTER_TEMPLATES, _insert_template, save_day
+    for t in STARTER_TEMPLATES:
+        _insert_template(trainer_id, t)
+    for i in range(30):
+        t = STARTER_TEMPLATES[0] if (today + timedelta(days=i)).weekday() < 5 else STARTER_TEMPLATES[2]
+        save_day(client_id, today + timedelta(days=i), dict(t, label=t["name"].split(" (")[0]))
 
     db.commit()
     return TRAINER_EMAIL, CLIENT_EMAIL, PASSWORD
