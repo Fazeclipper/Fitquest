@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_meals.html" import calendar, day_view %}
+{% block title %}Meals{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Meal plan</p>
+    <h1>What to eat 🍽️</h1>
+    <p class="muted">Planned by your coach{% if target %} · your target is <b style="color:var(--lime)">{{ "{:,}".format(target) }} kcal/day</b>{% endif %}</p>
+  </div>
+  <div class="row">
+    <a class="btn btn-sm" href="{{ url_for('meals.client_meals', start=prev_start.isoformat()) }}">←</a>
+    <a class="btn btn-sm" href="{{ url_for('meals.client_meals') }}">Today</a>
+    <a class="btn btn-sm" href="{{ url_for('meals.client_meals', start=next_start.isoformat()) }}">→</a>
+  </div>
+</div>
+<div class="meal-layout">
+  <section class="card">
+    {{ calendar(dates, days, today, selected, 'meals.client_meals', {'start': start.isoformat()}) }}
+  </section>
+  <aside class="card glow" id="day-editor">
+    <p class="eyebrow">{{ "Today" if selected == today else selected.strftime('%A') }}</p>
+    <h2>{{ selected.strftime('%d %B') }}{% if selected_row and selected_row.label %} · {{ selected_row.label }}{% endif %}</h2>
+    {{ day_view(selected_row, meals, target) }}
+  </aside>
+</div>
+{% endblock %}
