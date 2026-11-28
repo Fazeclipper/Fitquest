@@ -1,18 +1,10 @@
-Run all tests with:   python -m pytest -v
-
-pytest "fixtures" are reusable set-up pieces. A test asks for one just by
-naming it as an argument, e.g.  def test_x(trainer_client): ...
-
-Every test gets a brand-new temporary database, so tests never affect each
-other or your real data.
-"""
 import re
 
 import pytest
 
-from fitquest import create_app
-from fitquest.config import TestConfig
-from fitquest.db import get_db, init_db
+from Fitquest import create_app
+from Fitquest.config import TestConfig
+from Fitquest.db import get_db, init_db
 
 PASSWORD = "Passw0rd!"
 
