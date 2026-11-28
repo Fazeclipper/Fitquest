@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% from "_meals.html" import calendar, meal_fields %}
+{% block title %}Meal plan · {{ client.name }}{% endblock %}
+{% block content %}
+<a class="btn btn-ghost btn-sm mb" href="{{ url_for('trainer.client_detail', client_id=client.id) }}">{{ icon("back") }} {{ client.name }}</a>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Meal plan</p>
+    <h1>{{ client.name }}'s meals</h1>
+    <p class="muted">{{ dates[0].strftime('%d %b') }} – {{ dates[-1].strftime('%d %b %Y') }} · {{ filled }} of {{ days_shown }} days planned
+      {% if target %} · target <b style="color:var(--lime)">{{ "{:,}".format(target) }} kcal/day</b>{% endif %}</p>
+  </div>
+  <div class="row">
+    <a class="btn btn-sm" href="{{ url_for('meals.plan', client_id=client.id, start=prev_start.isoformat()) }}">← Previous 30 days</a>
+    <a class="btn btn-sm" href="{{ url_for('meals.plan', client_id=client.id) }}">From today</a>
+    <a class="btn btn-sm" href="{{ url_for('meals.plan', client_id=client.id, start=next_start.isoformat()) }}">Next 30 days →</a>
+  </div>
+</div>
+
+<div class="meal-layout">
+  <section class="card">
+    <div class="card-head">
+      <h3>Calendar</h3>
+      <div class="row small" style="gap:.35rem">
+        <span class="muted">Tick:</span>
+        <button type="button" class="btn btn-sm" data-pick="all">All</button>
+        <button type="button" class="btn btn-sm" data-pick="weekdays">Mon–Fri</button>
+        <button type="button" class="btn btn-sm" data-pick="weekends">Sat–Sun</button>
+        <button type="button" class="btn btn-sm" data-pick="empty">Empty days</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-pick="none">None</button>
+      </div>
+    </div>
+    {{ calendar(dates, days, today, selected, 'meals.plan', {'client_id': client.id, 'start': start.isoformat()}, selectable=True) }}
+    <p class="hint mt">Click a day to edit it. Tick days, then use <b>Quick fill</b> to plan them all at once.</p>
+  </section>
+
+  <aside>
+    {# ---------- Quick fill ---------- #}
+    <div class="card mb glow">
+      <h3>⚡ Quick fill</h3>
+      <form method="post" id="fill-form" action="{{ url_for('meals.fill', client_id=client.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="start" value="{{ start.isoformat() }}">
+        <div class="field">
+          <label>1 · Use these templates <span class="muted">(pick several to rotate them day by day)</span></label>
+          {% if templates %}
+            <div class="tpl-picks">
+              {% for t in templates %}
+                <label class="tpl-pick"><input type="checkbox" name="template_ids" value="{{ t.id }}"><span>{{ t.name }}{% if t.kcal %} <small>{{ "{:,}".format(t.kcal) }} kcal</small>{% endif %}</span></label>
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="muted small">No templates yet. Add the starter ones below, or create your own.</p>
+          {% endif %}
+        </div>
+        {% if days %}
+        <div class="field"><label>…or copy an existing day</label>
+          <select name="copy_from"><option value="">—</option>
+            {% for k, r in days|dictsort %}<option value="{{ k }}">{{ k }} · {{ r.label or 'Planned' }}</option>{% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        <div class="field"><label>2 · Apply to</label>
+          <div class="seg">
+            {% for v, l in [("selected", "Ticked days"), ("all", "All 30"), ("weekdays", "Mon–Fri"), ("weekends", "Sat–Sun")] %}
+              <label><input type="radio" name="apply_to" value="{{ v }}" {{ "checked" if loop.first }}><span>{{ l }}</span></label>
+            {% endfor %}
+          </div>
+        </div>
+        <label class="small muted check mb"><input type="checkbox" name="overwrite" value="1" checked> Replace days that are already planned</label>
+        <div class="row">
+          <button class="btn btn-primary">Fill days</button>
+          <button class="btn btn-danger btn-sm" formaction="{{ url_for('meals.clear', client_id=client.id) }}" onclick="return confirm('Clear the ticked days?')">Clear ticked</button>
+        </div>
+      </form>
+    </div>
+
+    {# ---------- Edit one day ---------- #}
+    <div class="card mb" id="day-editor">
+      {% if selected %}
+        <h3>{{ selected.strftime('%A %d %B') }}</h3>
+        <form method="post" action="{{ url_for('meals.save_one', client_id=client.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="start" value="{{ start.isoformat() }}">
+          <input type="hidden" name="day_date" value="{{ selected.isoformat() }}">
+          <div class="field"><label>Day name (shown in the calendar)</label><input name="label" maxlength="60" value="{{ selected_row.label if selected_row else '' }}" placeholder="e.g. Training day"></div>
+          {{ meal_fields(meals, selected_row) }}
+          <details class="small mb"><summary class="muted" style="cursor:pointer">Also save as a template</summary>
+            <label class="check" style="margin-top:.5rem"><input type="checkbox" name="also_template" value="1"> Save as template named</label>
+            <input name="template_name" maxlength="60" placeholder="e.g. High-protein day">
+          </details>
+          <div class="row">
+            <button class="btn btn-primary">{{ icon("save") }} Save day</button>
+            <button class="btn btn-sm" name="copy_next" value="1">Save & copy to next day →</button>
+          </div>
+        </form>
+      {% else %}
+        <h3>Edit a day</h3>
+        <p class="muted">Click any day in the calendar to write or change its meals.</p>
+      {% endif %}
+    </div>
+
+    {# ---------- Templates ---------- #}
+    <div class="card">
+      <div class="card-head"><h3>Templates</h3><span class="muted small">Shared across all your clients</span></div>
+      {% if not templates %}
+        <form method="post" action="{{ url_for('meals.starter_templates') }}" class="mb">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <button class="btn btn-violet btn-block">✨ Add 3 starter templates</button>
+        </form>
+      {% endif %}
+      {% for t in templates %}
+        <details class="tpl">
+          <summary><b>{{ t.name }}</b>{% if t.kcal %} <span class="muted small">· {{ "{:,}".format(t.kcal) }} kcal{% if t.protein_g %} · {{ t.protein_g }} g protein{% endif %}</span>{% endif %}</summary>
+          <form method="post" action="{{ url_for('meals.save_template') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.full_path }}">
+            <input type="hidden" name="template_id" value="{{ t.id }}">
+            <div class="field"><label>Name</label><input name="name" maxlength="60" value="{{ t.name }}" required></div>
+            {{ meal_fields(meals, t) }}
+            <button class="btn btn-sm btn-primary">Save template</button>
+          </form>
+          <form method="post" action="{{ url_for('meals.delete_template', tid=t.id) }}" onsubmit="return confirm('Delete this template?')" style="margin-top:.4rem">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.full_path }}">
+            <button class="btn btn-sm btn-danger">{{ icon("trash") }} Delete</button>
+          </form>
+        </details>
+      {% endfor %}
+      <details class="tpl">
+        <summary><b>＋ New template</b></summary>
+        <form method="post" action="{{ url_for('meals.save_template') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <div class="field"><label>Name</label><input name="name" maxlength="60" required placeholder="e.g. Rest day (~2,000 kcal)"></div>
+          {{ meal_fields(meals) }}
+          <button class="btn btn-sm btn-primary">Create template</button>
+        </form>
+      </details>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // "Tick" shortcuts above the calendar.
+  document.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
+    const mode = b.dataset.pick;
+    document.querySelectorAll(".day-check").forEach((c) => {
+      const wd = +c.dataset.weekday;
+      const empty = !c.closest(".meal-cell").classList.contains("filled");
+      c.checked = mode === "all" || (mode === "weekdays" && wd < 5) || (mode === "weekends" && wd >= 5) || (mode === "empty" && empty);
+    });
+    document.querySelector('input[name="apply_to"][value="selected"]').checked = true;
+  }));
+</script>
+{% endblock %}
