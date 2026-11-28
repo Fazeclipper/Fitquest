@@ -37,7 +37,7 @@ def test_wrong_password_gives_generic_error(app):
 
 def test_password_is_hashed_not_stored(app):
     make_trainer(app.test_client(), email="t@example.com")
-    from fitquest.db import get_db
+    from Fitquest.db import get_db
     with app.app_context():
         stored = get_db().execute("SELECT password_hash FROM users").fetchone()[0]
     assert PASSWORD not in stored
