@@ -1,7 +1,7 @@
 from datetime import date
 
 from conftest import csrf, post
-from fitquest.db import get_db
+from Fitquest.db import get_db
 
 TODAY = date.today().weekday()
 
