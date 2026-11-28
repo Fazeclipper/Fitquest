@@ -1,0 +1,194 @@
+{% macro assessment_summary(latest, a, targets) %}
+{% if latest %}
+<div class="grid grid-4 mb">
+  <div class="card stat">
+    <div class="label">Goal</div>
+    <div class="value" style="font-size:1.35rem">{{ a.goal_label or "Not set" }}</div>
+    <div class="delta muted">Last assessment {{ latest.recorded_on }}</div>
+  </div>
+  <div class="card stat">
+    <div class="label">BMI</div>
+    <div class="value">{{ a.bmi or "–" }}</div>
+    {% if a.bmi_category %}<div class="delta"><span class="chip {{ 'lime' if a.bmi_category == 'Healthy weight' else 'orange' }}">{{ a.bmi_category }}</span></div>{% else %}<div class="delta muted">Needs weight + height</div>{% endif %}
+  </div>
+  <div class="card stat">
+    <div class="label">Daily calories</div>
+    <div class="value">{{ "{:,}".format(a.calories) if a.calories else "–" }}<small>kcal</small></div>
+    <div class="delta muted">
+      {% if a.calories %}{{ a.calories_source }}{% if a.protein_g %} · protein {{ a.protein_g }} g{% endif %}{% else %}Needs gender, age, height, weight{% endif %}
+    </div>
+  </div>
+  <div class="card stat">
+    <div class="label">Body age (estimate)</div>
+    <div class="value">{{ a.body_age or "–" }}{% if a.body_age %}<small>yrs</small>{% endif %}</div>
+    {% if a.body_age and latest.age %}
+      {% set diff = a.body_age - latest.age %}
+      <div class="delta {{ 'up' if diff <= 0 else 'down' }}">{% if diff < 0 %}{{ -diff }} years younger{% elif diff > 0 %}{{ diff }} years older{% else %}Same as real age{% endif %} than real age ({{ latest.age }})</div>
+    {% else %}<div class="delta muted">Needs age</div>{% endif %}
+  </div>
+</div>
+
+<div class="grid grid-2 mb">
+  <div class="card">
+    <div class="card-head"><h3>Targets</h3><span class="muted small">✓ = moving the right way since last assessment</span></div>
+    {% if targets %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Metric</th><th>Now</th><th>Change since start</th><th>Target</th><th></th></tr></thead>
+      <tbody>
+      {% for t in targets %}
+        <tr>
+          <td><b>{{ t.label }}</b></td>
+          <td>{% if t.current is not none %}{{ t.current }} {{ t.unit }}{% else %}–{% endif %}</td>
+          <td>{% if t.change is not none %}{{ "%+.1f"|format(t.change) }} {{ t.unit }}{% else %}–{% endif %}</td>
+          <td><span class="chip {{ {'reduce': 'cyan', 'increase': 'violet', 'maintain': ''}.get(t.direction, '') }}">{{ t.direction_label }}</span></td>
+          <td>{% if t.on_track is true %}<span class="chip lime">✓ On track</span>{% elif t.on_track is false %}<span class="chip orange">Not yet</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p class="muted">No targets set yet.</p>{% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>Energy & body age details</h3></div>
+    {% if a.calc %}
+      <div class="grid grid-3" style="gap:.75rem">
+        <div><div class="muted small">BMR (at rest)</div><b>{{ "{:,}".format(a.calc.bmr) }} kcal</b></div>
+        <div><div class="muted small">Maintenance (TDEE)</div><b>{{ "{:,}".format(a.calc.tdee) }} kcal</b></div>
+        <div><div class="muted small">Calculated target</div><b>{{ "{:,}".format(a.calc.target) }} kcal</b></div>
+      </div>
+      <p class="muted small" style="margin-top:.5rem">{{ a.activity_label }} · Mifflin-St Jeor equation, adjusted for the goal.</p>
+    {% endif %}
+    {% if a.body_age_factors %}
+      <div class="small" style="margin-top:.5rem"><b>Why the body age is {{ a.body_age }}:</b></div>
+      <ul class="factor-list">
+        {% for text, pts in a.body_age_factors %}<li><span class="{{ 'good' if pts < 0 else 'bad' }}">{{ "%+g"|format(pts) }} yrs</span> {{ text }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    <p class="hint">Body age is an indicative fitness estimate to track progress, not a medical test.</p>
+  </div>
+</div>
+{% else %}
+  <div class="card empty mb"><div class="big">📏</div><p>No assessment yet. BMI, calories, body age and targets will appear after the first one.</p></div>
+{% endif %}
+{% endmacro %}
+
+{# ---------- Charts ---------- #}
+{% macro assessment_charts() %}
+<div class="grid grid-2 mb">
+  <div class="card"><div class="card-head"><h3>Body weight & body fat</h3></div><div class="chart-box"><canvas id="chart-weight"></canvas></div></div>
+  <div class="card"><div class="card-head"><h3>Muscle mass & body water</h3></div><div class="chart-box"><canvas id="chart-comp"></canvas></div></div>
+  <div class="card"><div class="card-head"><h3>Measurements (cm)</h3></div><div class="chart-box"><canvas id="chart-measure"></canvas></div></div>
+  <div class="card"><div class="card-head"><h3>Training per workout</h3><span class="muted small">Bars = reps · line = kg moved</span></div><div class="chart-box"><canvas id="chart-volume"></canvas></div></div>
+</div>
+{% endmacro %}
+
+{# ---------- History table ---------- #}
+{% macro history_table(measurements, client_id=None, csrf=None) %}
+{% if measurements %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Date</th><th>Weight</th><th>BMI</th><th>Fat %</th><th>Muscle</th><th>Water %</th><th>Minerals</th><th>Waist</th><th>Chest</th><th>Hips</th><th>Arm</th>{% if client_id %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for m in measurements|reverse %}
+    <tr>
+      <td>{{ m.recorded_on }}</td><td>{{ m.weight_kg or "–" }}</td><td>{{ bmi_of(m) or "–" }}</td><td>{{ m.body_fat_pct or "–" }}</td>
+      <td>{{ m.muscle_kg or "–" }}</td><td>{{ m.water_pct or "–" }}</td><td>{{ m.minerals_kg or "–" }}</td>
+      <td>{{ m.waist_cm or "–" }}</td><td>{{ m.chest_cm or "–" }}</td><td>{{ m.hips_cm or "–" }}</td><td>{{ m.arm_cm or "–" }}</td>
+      {% if client_id %}
+      <td class="right">
+        <form method="post" action="{{ url_for('trainer.delete_measurement', client_id=client_id, mid=m.id) }}" onsubmit="return confirm('Delete this assessment?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <button class="btn btn-sm btn-danger icon-btn" aria-label="Delete">✕</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="muted">No assessments yet.</p>{% endif %}
+{% endmacro %}
+
+{# ---------- The trainer's assessment form ---------- #}
+{% macro target_choice(name, current) %}
+<div class="seg" role="radiogroup" aria-label="Target">
+  {% for v, lbl in [("reduce", "↓ Reduce"), ("increase", "↑ Increase"), ("maintain", "= Maintain")] %}
+    <label><input type="radio" name="{{ name }}" value="{{ v }}" {{ "checked" if current == v }}><span>{{ lbl }}</span></label>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro assessment_form(action, latest, today, activity_levels) %}
+{% set L = latest or {} %}
+<form method="post" action="{{ action }}" id="assess-form" class="assess-form"
+      data-last='{{ {"weight_kg": L.weight_kg or none, "height_cm": L.height_cm or none, "age": L.age or none}|tojson|forceescape }}'>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="assess-step">
+    <h4>1 · Date & goal</h4>
+    <div class="form-grid">
+      <div class="field"><label>Date</label><input type="date" name="recorded_on" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></div>
+    </div>
+    <div class="goal-cards">
+      {% for v, t, d in [("lose_fat", "🔥 Reduce fat", "Calorie deficit"), ("build_muscle", "💪 Build muscle", "Small surplus"), ("maintain", "⚖️ Maintain", "Keep things steady")] %}
+        <label class="goal-card"><input type="radio" name="goal" value="{{ v }}" {{ "checked" if (L.goal or "maintain") == v }}><span><b>{{ t }}</b><small>{{ d }}</small></span></label>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="assess-step">
+    <h4>2 · About the client</h4>
+    <div class="form-grid">
+      <div class="field"><label>Gender</label>
+        <div class="seg">
+          <label><input type="radio" name="gender" value="male" {{ "checked" if L.gender == "male" }}><span>Male</span></label>
+          <label><input type="radio" name="gender" value="female" {{ "checked" if L.gender == "female" }}><span>Female</span></label>
+        </div>
+      </div>
+      <div class="field"><label>Age</label><input name="age" type="number" min="10" max="100" value="{{ L.age or '' }}"></div>
+      <div class="field"><label>Height (cm)</label><input name="height_cm" type="number" step="0.5" min="100" max="250" value="{{ L.height_cm or '' }}"></div>
+      <div class="field" style="grid-column:1/-1"><label>Activity level</label>
+        <select name="activity">{% for k, (f, lbl) in activity_levels.items() %}<option value="{{ k }}" {{ "selected" if (L.activity or "moderate") == k }}>{{ lbl }}</option>{% endfor %}</select>
+      </div>
+    </div>
+  </div>
+
+  <div class="assess-step">
+    <h4>3 · Body composition & targets</h4>
+    <p class="hint" style="margin-top:-.4rem">From a body-composition scale (e.g. InBody). Leave a box empty if you didn't measure it.</p>
+    {% for field, label, unit, step, lo, hi, target in [
+        ("weight_kg", "Weight", "kg", "0.1", 20, 400, "target_weight"),
+        ("muscle_kg", "Muscle mass", "kg", "0.1", 5, 150, "target_muscle"),
+        ("body_fat_pct", "Body fat", "%", "0.1", 2, 70, "target_fat"),
+        ("water_pct", "Body water", "%", "0.1", 20, 80, "target_water"),
+        ("minerals_kg", "Minerals", "kg", "0.01", 0.5, 10, "target_minerals")] %}
+      <div class="target-row">
+        <div class="field"><label>{{ label }} ({{ unit }}) {% if L[field] %}<span class="muted">· last {{ L[field] }}</span>{% endif %}</label>
+          <input name="{{ field }}" type="number" step="{{ step }}" min="{{ lo }}" max="{{ hi }}"></div>
+        {{ target_choice(target, L[target]) }}
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="assess-step">
+    <h4>4 · Circumferences (cm)</h4>
+    <div class="form-grid">
+      {% for field, label in [("waist_cm", "Waist"), ("chest_cm", "Chest"), ("hips_cm", "Hips"), ("arm_cm", "Arm")] %}
+        <div class="field"><label>{{ label }} {% if L[field] %}<span class="muted">· last {{ L[field] }}</span>{% endif %}</label><input name="{{ field }}" type="number" step="0.1" min="10" max="250"></div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="assess-step">
+    <h4>5 · Recommended daily calories</h4>
+    <div class="seg mb">
+      <label><input type="radio" name="calorie_mode" value="auto" {{ "checked" if (L.calorie_mode or "auto") == "auto" }}><span>🧮 Calculate for me</span></label>
+      <label><input type="radio" name="calorie_mode" value="manual" {{ "checked" if L.calorie_mode == "manual" }}><span>✍️ I'll set it</span></label>
+    </div>
+    <div class="field hidden" id="manual-kcal"><label>Daily calories (kcal)</label><input name="calories_manual" type="number" min="800" max="6000" step="10" value="{{ L.calories_manual or '' }}"></div>
+    <div class="live-calc" id="live-calc" aria-live="polite">Fill in gender, age, height and weight to see BMI and calories.</div>
+  </div>
+
+  <div class="field"><label>Notes</label><input name="notes" maxlength="200" placeholder="optional, e.g. measured fasted, morning"></div>
+  <button class="btn btn-primary btn-block btn-lg">Save assessment</button>
+</form>
+{% endmacro %}
