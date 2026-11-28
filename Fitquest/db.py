@@ -47,10 +47,16 @@ def init_app(app):
     app.teardown_appcontext(close_db)
     app.cli.add_command(init_db_command)
     app.cli.add_command(seed_demo_command)
-    from .exercise_library import import_exercises_command
-    app.cli.add_command(import_exercises_command)
 
-    # First run: if the database file doesn't exist yet, build it automatically.
-    if not os.path.exists(app.config["DATABASE"]):
-        with app.app_context():
+    # Build the database automatically on the first run, and rebuild it if it
+    # was made by an older version of the app (schema.sql sets user_version).
+    with app.app_context():
+        if not os.path.exists(app.config["DATABASE"]) or schema_version() < SCHEMA_VERSION:
             init_db()
+
+
+SCHEMA_VERSION = 2
+
+
+def schema_version():
+    return get_db().execute("PRAGMA user_version").fetchone()[0]
