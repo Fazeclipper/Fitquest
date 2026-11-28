@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from fitquest import gamification as game
+from Fitquest import gamification as game
 
 MON = date(2026, 3, 2)          # a Monday
 d = lambda n: MON + timedelta(days=n)
