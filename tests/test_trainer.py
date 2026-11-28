@@ -1,4 +1,5 @@
-from fitquest.db import get_db
+from conftest import PASSWORD, login, make_trainer, post
+from Fitquest.db import get_db
 
 
 def test_add_client(trainer_client, client_id):
