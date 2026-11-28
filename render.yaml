@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: fitquest
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: flask --app run seed-demo && gunicorn run:app --bind 0.0.0.0:$PORT --workers 2
+    healthCheckPath: /login
+    envVars:
+      - key: FITQUEST_SECRET_KEY
+        generateValue: true      
